@@ -86,22 +86,22 @@ flowchart TD
 ### 🧑‍💻 Member 2: Data Preprocessing & Feature Engineering Specialist
 **Primary Focus:** Turning messy raw public data into clean, structured, and feature-rich datasets ready for anomaly detection.
 
-- [ ] **Subtask 2.1: Automated Data Cleaning & Imputation Pipeline**
+- [x] **Subtask 2.1: Automated Data Cleaning & Imputation Pipeline** (Completed)
   - Implement Pandas scripts to detect and handle missing timestamps, corrupted sanction numbers, null coordinates, and invalid budget inputs.
   - Standardize currency units (INR Crore / Lakhs) and normalize date formats across historical project files.
-- [ ] **Subtask 2.2: Multi-Source Data Merging & Reconciliation**
+- [x] **Subtask 2.2: Multi-Source Data Merging & Reconciliation** (Completed)
   - Join project recommendations, administrative sanctions, milestone progress percentages, contractor logs, and payment disbursements using unique project IDs.
   - Reconcile discrepancies between sanctioned amounts and cumulative tranche releases.
-- [ ] **Subtask 2.3: Domain-Specific Feature Engineering**
+- [x] **Subtask 2.3: Domain-Specific Feature Engineering** (Completed)
   - Calculate key analytical features:
     - `expenditure_to_progress_ratio`: $\frac{\text{Cumulative Expenditure}}{\text{Physical Progress \%}}$
     - `time_elapsed_ratio`: $\frac{\text{Current Date} - \text{Sanction Date}}{\text{Target Date} - \text{Sanction Date}}$
     - `expenditure_velocity`: Average monthly spend rate.
     - `contractor_concentration_index`: Proportion of district works assigned to a single agency.
-- [ ] **Subtask 2.4: Geospatial, Demographic & Seasonal Normalization**
+- [x] **Subtask 2.4: Geospatial, Demographic & Seasonal Normalization** (Completed)
   - Validate and bound coordinates (latitude/longitude) against district and constituency shapefiles.
   - Encode priority quota indicators (15% Scheduled Caste / 7.5% Scheduled Tribe mandates) and monsoon weather seasonality flags.
-- [ ] **Subtask 2.5: Benchmark Dataset Generation & Edge Case Generator**
+- [x] **Subtask 2.5: Benchmark Dataset Generation & Edge Case Generator** (Completed)
   - Export standardized output matrices (`processed_mplads_data.parquet` and `.csv`) for training ML models.
   - Create synthetic test datasets containing known edge cases (e.g. duplicate works, cost inflation, stagnant progress) for system testing.
 
