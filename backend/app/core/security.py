@@ -115,11 +115,10 @@ def decode_access_token(token: str) -> Dict[str, Any]:
         ) from err
 
 
-async def get_current_user(
+def get_verified_token_user_id(
     auth_credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer),
-    db: AsyncSession = Depends(get_db),
-) -> Any:
-    """Dependency retrieving the authenticated User model from bearer JWT."""
+) -> uuid.UUID:
+    """Validate Bearer token presence, signature, and subject UUID before opening a DB session."""
     if not auth_credentials or not auth_credentials.credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -127,8 +126,7 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = auth_credentials.credentials
-    payload = decode_access_token(token)
+    payload = decode_access_token(auth_credentials.credentials)
     user_id_str = payload.get("sub")
     if not user_id_str:
         raise HTTPException(
@@ -138,14 +136,20 @@ async def get_current_user(
         )
 
     try:
-        user_uuid = uuid.UUID(user_id_str)
-    except ValueError:
+        return uuid.UUID(user_id_str)
+    except ValueError as err:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid user token format.",
             headers={"WWW-Authenticate": "Bearer"},
-        )
+        ) from err
 
+
+async def get_current_user(
+    user_uuid: uuid.UUID = Depends(get_verified_token_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> Any:
+    """Dependency retrieving the authenticated User model from bearer JWT."""
     from app.models.user import User
 
     stmt = select(User).where(User.id == user_uuid)
