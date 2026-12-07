@@ -128,7 +128,8 @@ class PaymentAnomalyDetector:
 
         has_unverified = False
         if "vendor_verified" in p_df.columns:
-            has_unverified = bool((~p_df["vendor_verified"].fillna(False).astype(bool)).any())
+            verified_flags = p_df["vendor_verified"].apply(lambda v: _to_bool(v, False))
+            has_unverified = bool((~verified_flags).any())
 
         return {
             "march_share": march_share,
@@ -145,8 +146,15 @@ class PaymentAnomalyDetector:
         payments: Optional[Sequence[Mapping[str, Any]]] = None,
     ) -> PaymentAnomalyResult:
         """Detect payment irregularities for a single project and optional tranche list."""
-        est_cost = _to_float(record.get("estimated_cost"), 0.0)
-        sanc_cost = _to_float(record.get("sanctioned_cost"), est_cost)
+        est_cost = max(0.0, _to_float(record.get("estimated_cost"), 0.0))
+        raw_sanc = record.get("sanctioned_cost")
+        has_explicit_zero_sanc = (
+            raw_sanc is not None
+            and not (isinstance(raw_sanc, float) and np.isnan(raw_sanc))
+            and str(raw_sanc).strip().lower() not in {"", "nan", "none", "null"}
+            and _to_float(raw_sanc, 0.0) <= 0.0
+        )
+        sanc_cost = max(0.0, _to_float(raw_sanc, est_cost))
         if sanc_cost <= 0:
             sanc_cost = est_cost
 
@@ -210,10 +218,11 @@ class PaymentAnomalyDetector:
             is_unverified_vendor and effective_burst >= self.burst_tranche_threshold
         )
 
-        # Rule D: Over-disbursement / Unmatched Expenditure (from Member 2 reconciliation)
+        # Rule D: Over-disbursement / Unmatched Expenditure (from Member 2 reconciliation or explicit 0 sanction)
         over_disbursed_flag = bool(
             _to_bool(record.get("is_over_disbursed"), False)
             or _to_bool(record.get("has_unmatched_expenditure"), False)
+            or (has_explicit_zero_sanc and actual_exp > 0)
             or (sanc_cost > 0 and actual_exp > sanc_cost * 1.01)
         )
 
@@ -246,8 +255,9 @@ class PaymentAnomalyDetector:
 
         if over_disbursed_flag:
             triggered_rules.append("OVER_DISBURSEMENT")
+            effective_sanc_display = 0.0 if has_explicit_zero_sanc else sanc_cost
             reasons.append(
-                f"Cumulative disbursement (INR {actual_exp:,.0f}) exceeds sanctioned cost (INR {sanc_cost:,.0f})."
+                f"Cumulative disbursement (INR {actual_exp:,.0f}) exceeds sanctioned cost (INR {effective_sanc_display:,.0f})."
             )
 
         score = (

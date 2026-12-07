@@ -55,6 +55,26 @@ class TestGeoDemographicNormalizer(unittest.TestCase):
         self.assertEqual(int(out.loc[1, "monsoon_overlap_months"]), 0)
         self.assertEqual(int(out.loc[0, "category_encoded"]), 4)
 
+    def test_mixed_iso_and_indian_dates_in_monsoon_calc(self) -> None:
+        normalizer = GeoDemographicNormalizer()
+        df = pd.DataFrame(
+            [
+                {
+                    "project_code": "P-MIX-NORM",
+                    "district_name": "Varanasi",
+                    "category": "ROADS_BRIDGES",
+                    "latitude": 25.3176,
+                    "longitude": 82.9739,
+                    "recommendation_date": "01/05/2024",  # DD/MM/YYYY
+                    "sanction_date": "10/06/2024",        # DD/MM/YYYY (June = monsoon)
+                    "target_completion_date": "2024-09-15",  # ISO (Jun, Jul, Aug, Sep = 4)
+                }
+            ]
+        )
+        out = normalizer.transform(df)
+        self.assertEqual(int(out.loc[0, "starts_in_monsoon"]), 1)
+        self.assertEqual(int(out.loc[0, "monsoon_overlap_months"]), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

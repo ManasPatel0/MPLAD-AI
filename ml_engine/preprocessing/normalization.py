@@ -12,10 +12,12 @@ Handles:
 
 from __future__ import annotations
 
-from typing import Dict, Tuple
+from typing import Any, Dict, Tuple
 
 import numpy as np
 import pandas as pd
+
+from ml_engine.preprocessing.cleaning import normalize_date_series
 
 # India geographic bounding box
 INDIA_LAT_BOUNDS: Tuple[float, float] = (6.5, 37.5)
@@ -82,9 +84,9 @@ class GeoDemographicNormalizer:
         out["is_priority_quota"] = ((out["is_sc_mandate"] == 1) | (out["is_st_mandate"] == 1)).astype(int)
 
         # 3. Monsoon Seasonality Flags (June to September)
-        rec_date = pd.to_datetime(_col("recommendation_date", pd.NaT), errors="coerce")
-        sanc_date = pd.to_datetime(_col("sanction_date", pd.NaT), errors="coerce").fillna(rec_date)
-        target_date = pd.to_datetime(_col("target_completion_date", pd.NaT), errors="coerce")
+        rec_date = normalize_date_series(_col("recommendation_date", pd.NaT))
+        sanc_date = normalize_date_series(_col("sanction_date", pd.NaT)).fillna(rec_date)
+        target_date = normalize_date_series(_col("target_completion_date", pd.NaT))
 
         out["monsoon_overlap_months"] = [
             count_monsoon_overlap_months(s, t) for s, t in zip(sanc_date, target_date)
