@@ -193,8 +193,12 @@ export const ProjectTable: React.FC = () => {
             <option value="ALL">All Statuses</option>
             <option value="PROPOSED">Proposed</option>
             <option value="SCRUTINIZED">Scrutinized</option>
+            <option value="SANCTIONED">Sanctioned</option>
+            <option value="WORK_ORDERED">Work Ordered</option>
             <option value="IN_PROGRESS">In Progress</option>
+            <option value="STALLED">Stalled</option>
             <option value="COMPLETED">Completed</option>
+            <option value="REJECTED">Rejected</option>
           </select>
 
           {/* Category Dropdown */}
@@ -206,10 +210,12 @@ export const ProjectTable: React.FC = () => {
             <option value="ALL">All Sectors</option>
             <option value="DRINKING_WATER">Drinking Water</option>
             <option value="ROADS_BRIDGES">Roads & Bridges</option>
+            <option value="IRRIGATION">Irrigation</option>
             <option value="COMMUNITY_INFRASTRUCTURE">Community Infra</option>
             <option value="PUBLIC_HEALTH">Public Health</option>
             <option value="SANITATION">Sanitation</option>
             <option value="EDUCATION">Education</option>
+            <option value="OTHER">Other</option>
           </select>
         </div>
       </div>

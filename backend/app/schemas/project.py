@@ -9,7 +9,9 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from typing import List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.schemas.ingestion import VALID_CATEGORIES, VALID_QUOTAS, VALID_STATUSES
 
 
 class ProjectCreateRequest(BaseModel):
@@ -29,7 +31,7 @@ class ProjectCreateRequest(BaseModel):
         default="GENERAL",
         description="Priority Quota (GENERAL, SC_MANDATE, ST_MANDATE)",
     )
-    estimated_cost: Decimal = Field(..., ge=0, description="Estimated work cost in INR")
+    estimated_cost: Decimal = Field(..., gt=0, description="Estimated work cost in INR (must be > 0)")
 
     latitude: Decimal = Field(..., ge=-90, le=90, description="GPS Latitude (-90 to +90)")
     longitude: Decimal = Field(..., ge=-180, le=180, description="GPS Longitude (-180 to +180)")
@@ -37,6 +39,31 @@ class ProjectCreateRequest(BaseModel):
 
     recommendation_date: date = Field(default_factory=date.today, description="Date of MP recommendation")
     target_completion_date: date = Field(..., description="Target work completion date")
+
+    @field_validator("category")
+    @classmethod
+    def validate_category(cls, v: str) -> str:
+        normalized = v.strip().upper().replace(" ", "_")
+        if normalized not in VALID_CATEGORIES:
+            raise ValueError(f"Invalid category '{v}'. Allowed values: {sorted(VALID_CATEGORIES)}")
+        return normalized
+
+    @field_validator("priority_quota")
+    @classmethod
+    def validate_priority_quota(cls, v: str) -> str:
+        normalized = v.strip().upper().replace(" ", "_")
+        if normalized not in VALID_QUOTAS:
+            raise ValueError(f"Invalid priority_quota '{v}'. Allowed values: {sorted(VALID_QUOTAS)}")
+        return normalized
+
+    @model_validator(mode="after")
+    def validate_dates(self) -> ProjectCreateRequest:
+        if self.target_completion_date < self.recommendation_date:
+            raise ValueError(
+                f"target_completion_date ({self.target_completion_date}) cannot be earlier than "
+                f"recommendation_date ({self.recommendation_date})"
+            )
+        return self
 
 
 class ProjectStatusUpdateRequest(BaseModel):
@@ -49,6 +76,14 @@ class ProjectStatusUpdateRequest(BaseModel):
     sanctioned_cost: Optional[Decimal] = Field(default=None, ge=0, description="Sanctioned amount in INR")
     agency_id: Optional[uuid.UUID] = Field(default=None, description="Assigned implementing agency UUID")
     remarks: Optional[str] = Field(default=None, description="Administrative or inspection remarks")
+
+    @field_validator("to_status")
+    @classmethod
+    def validate_to_status(cls, v: str) -> str:
+        normalized = v.strip().upper().replace(" ", "_")
+        if normalized not in VALID_STATUSES:
+            raise ValueError(f"Invalid status '{v}'. Allowed values: {sorted(VALID_STATUSES)}")
+        return normalized
 
 
 class ProjectResponse(BaseModel):

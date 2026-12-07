@@ -7,7 +7,7 @@ Validates incoming project records from CSV, JSON, and official MoSPI portals.
 from __future__ import annotations
 
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -134,5 +134,5 @@ class IngestionSummary(BaseModel):
     districts_created: int
     agencies_created: int
     errors: List[Dict[str, Any]] = Field(default_factory=list)
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 

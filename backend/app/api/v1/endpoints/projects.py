@@ -42,6 +42,7 @@ async def list_projects(
     category: Optional[str] = Query(default=None, description="Filter by category"),
     priority_quota: Optional[str] = Query(default=None, description="Filter by priority quota"),
     is_anomaly: Optional[bool] = Query(default=None, description="Filter flagged anomalies"),
+    has_delay_risk: Optional[bool] = Query(default=None, description="Filter high delay risk works (score >= 50)"),
     page: int = Query(default=1, ge=1, description="Page number"),
     limit: int = Query(default=20, ge=1, le=100, description="Items per page"),
     db: AsyncSession = Depends(get_db),
@@ -61,6 +62,11 @@ async def list_projects(
         query = query.where(Project.priority_quota == priority_quota.upper())
     if is_anomaly is not None:
         query = query.where(Project.is_anomaly == is_anomaly)
+    if has_delay_risk is not None:
+        if has_delay_risk:
+            query = query.where(Project.delay_risk_score >= Decimal("50.00"))
+        else:
+            query = query.where(Project.delay_risk_score < Decimal("50.00"))
 
     # Count total matching
     count_query = select(func.count()).select_from(query.subquery())
@@ -183,6 +189,8 @@ async def transition_project_status(
         project.sanctioned_cost = payload.sanctioned_cost
         if not project.sanction_date:
             project.sanction_date = date.today()
+    elif project.status == "SANCTIONED" and not project.sanction_date:
+        project.sanction_date = date.today()
 
     if payload.agency_id is not None:
         project.agency_id = payload.agency_id
