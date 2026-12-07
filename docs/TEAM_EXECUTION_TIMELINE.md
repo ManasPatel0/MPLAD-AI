@@ -6,7 +6,7 @@
 
 ## 1. Master Chronological Execution Flowchart
 
-To prevent data mismatches and broken APIs, team members must execute and push their tasks in **4 Sequential Waves**. Nobody should jump to a dependent task before the foundation is verified and merged into `main`.
+To prevent data mismatches and broken APIs, team members execute and push their tasks in **4 Sequential Waves**. Nobody should jump to a dependent task before the foundation is verified and merged into `main`.
 
 ```mermaid
 flowchart TD
@@ -17,28 +17,27 @@ flowchart TD
     classDef gate fill:#ffebee,stroke:#d32f2f,stroke-width:3px;
 
     subgraph W1["Wave 1: Data Contracts & Foundations (COMPLETED)"]
-        M1_1["Member 1 (Leader - branch: backend) [ALL SUBTASKS 1.1-1.5 COMPLETED]\n• PostgreSQL / Neon Schema (1.2)\n• ETL & Ingestion Service (1.3)\n• REST Gateway & RBAC Security (1.4)\n• E2E Integration & Pitch Demo (1.5)\n• Pydantic Schemas & /health (1.1)\n• Push to 'backend' & 'main'"]:::lead
-        M2_1["Member 2 (branch: data)\n• Raw Data Ingestion & Cleaning\n• Handle Missing Values & Outliers\n• Push to 'data'"]:::data
-        M56_1["Members 5 & 6 (branch: frontend)\n• React 18 + Vite Setup\n• Layout Shell & Route Guards\n• Push to 'frontend'"]:::ui
+        M1_1["Member 1 (Leader - main) [SUBTASKS 1.1-1.5 COMPLETED]\n• PostgreSQL / Neon Schema (1.2)\n• ETL & Ingestion Service (1.3)\n• REST Gateway & RBAC Security (1.4)\n• E2E Integration & CI Pipeline (1.5)"]:::lead
+        M2_1["Member 2 (PR #2 merged to main) [SUBTASKS 2.1-2.5 COMPLETED]\n• Cleaning, Reconciliation & Normalization\n• Feature Engineering & Benchmark Generator\n• Exports processed_mplads_data.parquet"]:::data
+        M56_1["Members 5 & 6 (frontend)\n• React 18 + Vite Setup\n• Layout Shell & Initial Dashboard"]:::ui
     end
 
-    G1{{"GATE 1: Verify & Merge M1, M2, M5/6 into main"}}:::gate
+    G1{{"GATE 1: Verified & Merged M1, M2 into main (DONE)"}}:::gate
     W1 --> G1
 
-    subgraph W2["Wave 2: Features & Core ML Models (Hours 24 - 48)"]
-        M2_2["Member 2 (branch: data)\n• Feature Engineering Pipeline\n• Exports processed_data.parquet\n• Push to 'data'"]:::data
-        M3_1["Member 3 (branch: ml-model)\n• Trains Cost, Delay, Duplicate & Payment Models\n• Serializes .joblib models\n• Push to 'ml-model'"]:::ml
-        M5_1["Member 5 (branch: frontend)\n• Executive KPI Dashboard\n• Multi-Filter Project Table (Mock)\n• Push to 'frontend'"]:::ui
-        M6_1["Member 6 (branch: frontend)\n• Leaflet India GIS Map Setup\n• Boundary & Marker Layers\n• Push to 'frontend'"]:::ui
+    subgraph W2["Wave 2: Core ML Detection Models & Frontend Modules"]
+        M3_1["Member 3 (feature/m3-detection-models) [SUBTASKS 3.1-3.5 COMPLETED]\n• Cost, Delay, Duplicate & Payment Detectors\n• Serializes cost_model, delay_model, duplicate_index (.joblib)\n• Exposes DetectionService & modular inference API"]:::ml
+        M5_1["Member 5 (feature/m5-dashboard-analytics)\n• Executive KPI Dashboard\n• Multi-Filter Project Table & Exports"]:::ui
+        M6_1["Member 6 (feature/m6-gis-project-dossier)\n• Leaflet India GIS Map Setup\n• Boundary & Marker Layers"]:::ui
     end
 
     G1 --> W2
-    M2_2 -->|"Feeds processed_data.parquet"| M3_1
-    W2 --> G2{{"GATE 2: Verify & Merge M2, M3, M5/6 into main"}}:::gate
+    M2_1 -->|"Feeds processed_mplads_data.parquet"| M3_1
+    W2 --> G2{{"GATE 2: Verify & Merge M3, M5/6 into main"}}:::gate
 
-    subgraph W3["Wave 3: Risk Engine & API Integration (Hours 48 - 72)"]
-        M4_1["Member 4 (branch: risk-engine)\n• 0-100 Hybrid Scoring Engine\n• 4 Tiers: Low/Med/High/Critical\n• Explainable AI (XAI) Reasons\n• Push to 'risk-engine'"]:::ml
-        M1_2["Member 1 (Leader - branch: backend)\n• Connects ML & Risk Models to FastAPI\n• /api/v1/projects & /api/v1/ai routes\n• Push to 'backend'"]:::lead
+    subgraph W3["Wave 3: Risk Engine & API Integration"]
+        M4_1["Member 4 (feature/m4-risk-engine-xai)\n• 0-100 Hybrid Scoring Engine\n• 4 Tiers: Low/Med/High/Critical\n• Explainable AI (XAI) & Feedback Loop"]:::ml
+        M1_2["Member 1 (Leader)\n• Connects ML & Risk Models to FastAPI\n• /api/v1/ai/* & project precheck routes"]:::lead
     end
 
     G2 --> W3
@@ -46,9 +45,9 @@ flowchart TD
     M4_1 -.->|"Feeds risk formulas"| M1_2
     W3 --> G3{{"GATE 3: Verify & Merge M4 & M1 into main"}}:::gate
 
-    subgraph W4["Wave 4: Full UI Connect & Final Polish (Hours 72 - 96)"]
-        M5_2["Member 5 (branch: frontend)\n• Connects Live KPIs & Explorer Table\n• PDF / Excel Export Suite\n• Push to 'frontend'"]:::ui
-        M6_2["Member 6 (branch: frontend)\n• Connects 4-Color Map Pins (Green/Yellow/Orange/Red)\n• Builds Detailed Dossier & XAI Evidence Card\n• Push to 'frontend'"]:::ui
+    subgraph W4["Wave 4: Full UI Connect & Final Polish"]
+        M5_2["Member 5 (feature/m5-dashboard-analytics)\n• Connects Live KPIs & Explorer Table\n• PDF / Excel Export Suite"]:::ui
+        M6_2["Member 6 (feature/m6-gis-project-dossier)\n• Connects 4-Color Map Pins (Green/Yellow/Orange/Red)\n• Builds Detailed Dossier & XAI Evidence Card"]:::ui
     end
 
     G3 --> W4
@@ -63,15 +62,15 @@ flowchart TD
 
 To prevent breaking code:
 
-1. **Member 3 (ML Models) MUST WAIT for Member 2 (Feature Engineering):**  
-   - Member 3 cannot train cost or delay models until Member 2 produces `processed_dataset.parquet` with normalized cost ratios and delay elapsed flags.
-2. **Member 4 (Risk Engine) MUST WAIT for Member 3 (Detection Models):**  
-   - Member 4 cannot compute the 0–100 composite risk score until Member 3 provides the individual model outputs (cost anomaly score, delay days, duplicate similarity, payment flags).
-3. **Member 1 (Backend API) MUST WAIT for Member 4 (Risk Engine):**  
-   - Member 1 cannot expose `/api/v1/ai/risk-assessment` until Member 4 finalizes the Risk Engine class and XAI reason generator.
-4. **Members 5 & 6 (Frontend) CAN BUILD UI IN PARALLEL with Mock Data:**  
-   - Frontend developers can design components, tables, and maps using mock JSON during Waves 1–2.  
-   - They **switch to live APIs** in Wave 4 only after Member 1 merges live backend routes into `main`.
+1. **Member 3 (ML Detection Models) depended on Member 2 (Feature Engineering) — COMPLETED:**  
+   - Member 2 produced `ml_engine/data/processed/processed_mplads_data.parquet` and `edge_cases_benchmark.parquet` (`Subtasks 2.1–2.5`).
+   - Member 3 implemented Cost, Delay, Duplicate, and Payment detectors plus serialized `.joblib` models and `ml_engine/detection/inference.py` (`Subtasks 3.1–3.5`).
+2. **Member 4 (Risk Engine) depends on Member 3 (Detection Models):**  
+   - Member 4 consumes `ml_engine.detection.inference.analyze_project(...)` outputs (`cost_anomaly_score`, `predicted_delay_days`, `delay_probability`, `duplicate_similarity_score`, `payment_anomaly_score`) to compute the 0–100 composite risk score and XAI reasoning.
+3. **Member 1 (Backend AI Routes) depends on Member 3 & Member 4:**  
+   - Member 1 exposes `/api/v1/ai/predict-delay`, `/api/v1/ai/detect-duplicates`, and `/api/v1/ai/risk-assessment` once Risk Engine integration is ready.
+4. **Members 5 & 6 (Frontend) can build UI in parallel with Mock Data:**  
+   - Frontend developers design components, tables, and maps using mock JSON during Waves 1–2 and switch to live APIs in Wave 4.
 
 ---
 
@@ -80,19 +79,17 @@ To prevent breaking code:
 ### Rule: Always Pull Latest `main` Before Pushing!
 Whenever a Gate is merged, all teammates must run:
 ```bash
-# Update local branch with the latest verified main
 git checkout <your-branch>
 git pull origin main
 ```
 
-### When Finishing a Task:
+### Example Workflow for Feature Branches:
 ```bash
-# Example for Member 3 on ml-model
-git checkout ml-model
-git add ml_engine/detection/
-git commit -m "feat(ml): implement delay regressor and duplicate detection"
-git push origin ml-model
+git checkout -b feature/m3-detection-models
+git add ml_engine/detection/ ml_engine/tests/
+git commit -m "feat(detection): implement delay predictor and duplicate detection"
+git push -u origin feature/m3-detection-models
 ```
 
-Then tell the Team Leader:
-> *"I have pushed my subtask to `ml-model`. Ready for verification."*
+Then notify the Team Leader:
+> *"I have pushed my subtask to `feature/m3-detection-models`. Ready for verification."*

@@ -304,6 +304,8 @@ CREATE TABLE inspections (
 CREATE TABLE ai_risk_assessments (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    risk_score NUMERIC(5, 2) NOT NULL DEFAULT 0.00 CHECK (risk_score BETWEEN 0.00 AND 100.00),
+    risk_level VARCHAR(32) NOT NULL DEFAULT 'LOW' CHECK (risk_level IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')),
     predicted_delay_days NUMERIC(6, 1) DEFAULT 0.0,
     delay_probability NUMERIC(4, 3) DEFAULT 0.000 CHECK (delay_probability BETWEEN 0.000 AND 1.000),
     duplicate_detected BOOLEAN DEFAULT FALSE,
@@ -311,7 +313,11 @@ CREATE TABLE ai_risk_assessments (
     duplicate_similarity_score NUMERIC(4, 3) DEFAULT 0.000,
     cost_anomaly_flag BOOLEAN DEFAULT FALSE,
     cost_variance_zscore NUMERIC(6, 2) DEFAULT 0.00,
+    payment_anomaly_flag BOOLEAN DEFAULT FALSE,
     anomaly_summary TEXT,
+    xai_explanation TEXT,
+    recommended_action TEXT,
+    factor_breakdown JSONB,
     generated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 

@@ -297,9 +297,10 @@ class MPLADSIngestionService:
             milestone = Milestone(
                 id=uuid.uuid4(),
                 project_id=project_id,
-                name=name,
-                sequence_order=seq,
-                weight_percentage=Decimal(str(weight)),
+                sequence_no=seq,
+                title=name,
+                target_percentage=Decimal(str(weight)),
+                achieved_percentage=Decimal("100.00") if record.status == "COMPLETED" else Decimal("0.00"),
                 status="COMPLETED" if record.status == "COMPLETED" else "PENDING",
                 target_date=m_date,
             )

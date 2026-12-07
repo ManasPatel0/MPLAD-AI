@@ -1,0 +1,41 @@
+{
+  "dataset_rows": 2004,
+  "delay_predictor": {
+    "best_model": "RandomForestRegressor",
+    "train_rows": 636,
+    "mae": 11.924,
+    "rmse": 15.056,
+    "r2": 0.415
+  },
+  "artifacts": {
+    "cost_model": "cost_model.joblib",
+    "delay_model": "delay_model.joblib",
+    "duplicate_index": "duplicate_index.joblib"
+  },
+  "edge_case_verification": {
+    "MPLADS-EDGE-DUP-001": {
+      "edge_case_type": "DUPLICATE_PROPOSAL",
+      "cost_anomaly_flag": false,
+      "delay_is_stagnant": false,
+      "duplicate_found": true
+    },
+    "MPLADS-EDGE-DUP-002": {
+      "edge_case_type": "DUPLICATE_PROPOSAL",
+      "cost_anomaly_flag": false,
+      "delay_is_stagnant": false,
+      "duplicate_found": true
+    },
+    "MPLADS-EDGE-COST-001": {
+      "edge_case_type": "COST_INFLATION",
+      "cost_anomaly_flag": true,
+      "delay_is_stagnant": false,
+      "duplicate_found": false
+    },
+    "MPLADS-EDGE-STAG-001": {
+      "edge_case_type": "STAGNANT_PROGRESS",
+      "cost_anomaly_flag": true,
+      "delay_is_stagnant": true,
+      "duplicate_found": false
+    }
+  }
+}

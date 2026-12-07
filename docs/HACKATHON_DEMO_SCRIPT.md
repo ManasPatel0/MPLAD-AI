@@ -126,6 +126,8 @@ flowchart LR
 - [x] Neon Cloud PostgreSQL connection pooling (`pool_pre_ping=True`, `pool_recycle=300`).
 - [x] Data ingestion service with CSV, JSON, and pre-built sample multi-state seed dataset.
 - [x] Full RESTful API with JWT authentication and Role-Based Access Control (`/auth`, `/projects`, `/analytics`, `/health`).
-- [x] 28 unit and integration tests passing in `< 1.0s`.
+- [x] Member 2 preprocessing & feature engineering pipeline (`ml_engine/preprocessing/`) with 2,004-row benchmark Parquet dataset.
+- [x] Member 3 ML detection modules (`ml_engine/detection/`: Cost Anomaly, Delay Predictor, Duplicate NLP+Geo Detector, Payment Pattern Detector) and `DetectionService` inference API.
+- [x] Automated test suites: 28 backend unit/integration tests + 25 ML preprocessing/detection/inference tests passing.
 - [x] Continuous Integration (`.github/workflows/ci.yml`) pipeline configured.
 - [x] Interactive Executive Frontend Dashboard connected to live gateway endpoints.

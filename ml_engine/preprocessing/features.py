@@ -34,16 +34,19 @@ class FeatureEngineer:
         ref = self.reference_date
 
         # Ensure numeric types
-        est_cost = pd.to_numeric(out.get("estimated_cost", 0.0), errors="coerce").fillna(0.0)
-        sanc_cost = pd.to_numeric(out.get("sanctioned_cost", est_cost), errors="coerce").fillna(0.0)
-        expenditure = pd.to_numeric(out.get("actual_expenditure", 0.0), errors="coerce").fillna(0.0)
-        progress_pct = pd.to_numeric(out.get("physical_progress_pct", 0.0), errors="coerce").fillna(0.0).clip(0.0, 100.0)
+        def _col(name: str, default: Any) -> pd.Series:
+            return out[name] if name in out.columns else pd.Series(default, index=out.index)
+
+        est_cost = pd.to_numeric(_col("estimated_cost", 0.0), errors="coerce").fillna(0.0)
+        sanc_cost = pd.to_numeric(_col("sanctioned_cost", est_cost), errors="coerce").fillna(0.0)
+        expenditure = pd.to_numeric(_col("actual_expenditure", 0.0), errors="coerce").fillna(0.0)
+        progress_pct = pd.to_numeric(_col("physical_progress_pct", 0.0), errors="coerce").fillna(0.0).clip(0.0, 100.0)
 
         # Ensure datetime types
-        rec_date = pd.to_datetime(out.get("recommendation_date"), errors="coerce")
-        sanc_date = pd.to_datetime(out.get("sanction_date"), errors="coerce").fillna(rec_date)
-        target_date = pd.to_datetime(out.get("target_completion_date"), errors="coerce")
-        actual_date = pd.to_datetime(out.get("actual_completion_date"), errors="coerce")
+        rec_date = pd.to_datetime(_col("recommendation_date", pd.NaT), errors="coerce")
+        sanc_date = pd.to_datetime(_col("sanction_date", pd.NaT), errors="coerce").fillna(rec_date)
+        target_date = pd.to_datetime(_col("target_completion_date", pd.NaT), errors="coerce")
+        actual_date = pd.to_datetime(_col("actual_completion_date", pd.NaT), errors="coerce")
 
         # 1. expenditure_to_progress_ratio: Cumulative Expenditure / Physical Progress %
         # Normalized by sanctioned_cost so ratio ~ 1.0 means expenditure % matches progress %
