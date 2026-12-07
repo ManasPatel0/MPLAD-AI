@@ -110,21 +110,21 @@ flowchart TD
 ### 🤖 Member 3: ML Engineer 1 — Detection Modules (Cost, Delay, Duplicate & Payment)
 **Primary Focus:** Building the mathematical and machine learning detection algorithms identifying specific anomaly patterns.
 
-- [ ] **Subtask 3.1: Cost Anomaly Detection Engine**
+- [x] **Subtask 3.1: Cost Anomaly Detection Engine** (Completed)
   - Develop algorithms to identify severe divergence between funds spent and physical progress on the ground.
   - Benchmark work estimates against standard Schedule of Rates (SOR) to flag cost inflation (e.g., road construction cost exceeding regional norms by >35%).
-- [ ] **Subtask 3.2: Timeline & Project Delay Predictor**
+- [x] **Subtask 3.2: Timeline & Project Delay Predictor** (Completed)
   - Train a regression/classification pipeline (Scikit-learn / XGBoost) predicting project delay days beyond the agreed completion date.
   - Flag stagnant works where elapsed time has exceeded 70% with less than 20% milestone completion.
-- [ ] **Subtask 3.3: Duplicate Project Detection Engine (NLP + Geospatial)**
+- [x] **Subtask 3.3: Duplicate Project Detection Engine (NLP + Geospatial)** (Completed)
   - Implement TF-IDF Vectorizer with Cosine Similarity (and Sentence Transformers) on project titles and descriptions.
   - Combine text similarity with Haversine distance spatial filtering to detect duplicate work proposals within a 500-meter radius.
-- [ ] **Subtask 3.4: Payment Anomaly & Tranche Pattern Detector**
+- [x] **Subtask 3.4: Payment Anomaly & Tranche Pattern Detector** (Completed)
   - Develop rule-based pattern detectors for irregular disbursements:
     - March-rush spending (sudden release of large funds right before fiscal year-end).
     - Milestone-skipping payments (disbursing 100% funds when progress is < 50%).
     - Unusually high payment frequency to unverified vendors.
-- [ ] **Subtask 3.5: Model Serialization & API Inference Service**
+- [x] **Subtask 3.5: Model Serialization & API Inference Service** (Completed)
   - Serialize trained pipelines with `joblib` (`cost_model.joblib`, `delay_model.joblib`, `duplicate_index.joblib`).
   - Write modular Python inference functions callable by Member 1's FastAPI routers.
 
