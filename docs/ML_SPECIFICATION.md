@@ -5,129 +5,160 @@
 
 ## 1. Overview of AI/ML Modules
 
-MPLAD-AI integrates four machine learning and analytical pipelines to solve core accountability bottlenecks in the MPLADS scheme:
+MPLAD-AI integrates preprocessing and detection pipelines in `ml_engine/` to solve core accountability bottlenecks in the MPLADS scheme:
 
 ```mermaid
 flowchart TD
-    subgraph DataPrep["Data Preparation & Feature Engineering (Pandas)"]
-        RawData["Raw Project Data & Historical SOR"] --> Cleaning["Data Cleaning & Type Casting"]
-        Cleaning --> GeoFeature["Haversine Coordinates & Radial Clustering"]
-        Cleaning --> DateFeature["Seasonality, Monsoon Flags, Pacing Days"]
-        Cleaning --> Categorical["One-Hot & Target Encoding (Agency, Sector)"]
+    subgraph DataPrep["Data Preparation & Feature Engineering (Member 2: ml_engine/preprocessing/)"]
+        RawData["Raw Project Data & Historical SOR"] --> Cleaning["cleaning.py: Currency, Dates & Coordinates"]
+        Cleaning --> Reconciliation["reconciliation.py: Multi-Source Join & Discrepancy Flags"]
+        Reconciliation --> Features["features.py: Expenditure Ratios, Velocity & Delays"]
+        Features --> Normalization["normalization.py: Geo Bounds, SC/ST Quotas & Monsoon Flags"]
     end
 
-    subgraph Models["Trained Scikit-learn Pipelines"]
-        DateFeature & Categorical --> M1["1. Delay Risk Regressor (Random Forest / GBDT)"]
-        GeoFeature & RawData --> M2["2. Duplicate Work Detector (TF-IDF + Spatial BallTree)"]
-        RawData & Categorical --> M3["3. Cost Outlier Detector (Isolation Forest)"]
-        DateFeature --> M4["4. Fund Lapse Forecaster (Time-Series Linear Regression)"]
+    subgraph Models["Detection Modules (Member 3: ml_engine/detection/)"]
+        Normalization --> M1["1. Cost Anomaly Detector (cost_anomaly.py: SOR + Isolation Forest)"]
+        Normalization --> M2["2. Delay Risk Predictor (delay_predictor.py: RF / HGBR + Stagnant Rule)"]
+        Normalization --> M3["3. Duplicate Detector (duplicate_detector.py: TF-IDF + Haversine BallTree)"]
+        Reconciliation --> M4["4. Payment Pattern Detector (payment_anomaly.py: March-Rush & Milestone Skip)"]
     end
 
-    subgraph Outputs["API Inference & Dashboard Badges"]
-        M1 --> Out1["Predicted Overrun (Days) & Delay Probability"]
-        M2 --> Out2["Overlapping Proposal Alert & Similarity Score"]
-        M3 --> Out3["Cost Variance Flag & SOR Deviation Score"]
-        M4 --> Out4["Quarterly Lapse Warning & Pacing Gauge"]
+    subgraph Outputs["Serialized Inference Service (inference.py)"]
+        M1 --> Out1["Cost Variance Flag, SOR Deviation % & Z-Score"]
+        M2 --> Out2["Predicted Delay (Days), Probability & Stagnant Flag"]
+        M3 --> Out3["CRITICAL / MODERATE Overlap Alert & Similarity Score"]
+        M4 --> Out4["March-Rush, Milestone-Skip & Unverified Vendor Flags"]
     end
 ```
 
 ---
 
-## 2. Pipeline 1: Project Delay Prediction Regressor
+## 2. Pipeline 1: Project Delay Prediction Regressor (`delay_predictor.py`)
 
 ### 2.1 Problem Formulation
-Predict the number of delay days beyond the target completion date:
+Predict delay days beyond the target completion date and flag stagnant active works:
 $$\text{Delay Days} = \text{Actual Completion Date} - \text{Target Completion Date}$$
 
-### 2.2 Feature Engineering (Pandas)
-- `category_encoded`: One-hot encoded project sector (Drinking Water, Sanitation, Roads, etc.).
-- `estimated_cost_log`: Log-transformed estimated cost $\log_{10}(\text{cost})$.
-- `target_duration_days`: Number of planned execution days ($\text{target\_date} - \text{sanction\_date}$).
-- `agency_historical_delay_avg`: Rolling average delay of the assigned implementing agency over the past 3 years.
-- `monsoon_overlap_months`: Number of project execution months overlapping with the local monsoon season (June to September).
-- `priority_quota`: Binary flag for SC/ST statutory quota projects.
+### 2.2 Feature Engineering (`DELAY_FEATURE_COLUMNS`)
+- `category_encoded`: Deterministic integer encoding of project sector (`DRINKING_WATER`, `ROADS_BRIDGES`, etc.).
+- `estimated_cost_log`: Log-transformed estimated cost $\log_{10}(\text{estimated\_cost})$.
+- `target_duration_days`: Planned execution days ($\text{target\_completion\_date} - \text{sanction\_date}$).
+- `avg_historical_delay_days`: Historical delay average of the assigned implementing agency.
+- `efficiency_rating`: Agency efficiency rating (`1.0` to `5.0`).
+- `monsoon_overlap_months` & `starts_in_monsoon`: Execution overlap with June–September monsoon season.
+- `is_priority_quota`: Binary flag for SC/ST statutory quota mandates.
 - `sanction_latency_days`: Latency between MP recommendation and administrative sanction.
+- `contractor_concentration_index`: Proportion of district works assigned to a single agency.
 
-### 2.3 Model Architecture & Training (Scikit-learn)
-- **Algorithm**: `HistGradientBoostingRegressor` / `RandomForestRegressor`.
-- **Loss Function**: Mean Squared Error (MSE) / Huber Loss (robust to extreme delay outliers).
-- **Hyperparameter Grid**:
-  - `n_estimators`: `[100, 200, 300]`
-  - `max_depth`: `[6, 10, 15]`
-  - `min_samples_split`: `[5, 10]`
-- **Evaluation Metrics**:
-  - Mean Absolute Error (MAE): Target $\le 18 \text{ days}$.
-  - Root Mean Squared Error (RMSE).
-  - $R^2$ Score.
-- **Serialization**: Saved using `joblib.dump(pipeline, 'saved_models/delay_model_v1.joblib')`.
+### 2.3 Model Architecture, Stagnation Rule & Metrics
+- **Regression Candidates**: Evaluates `HistGradientBoostingRegressor`, `RandomForestRegressor`, and optional `XGBRegressor` on an 80/20 validation split of `COMPLETED` records and selects the lowest-MAE model.
+- **Delay Probability Classifier**: `HistGradientBoostingClassifier` predicting `P(delay_days > 14)`.
+- **Stagnant Work Rule**: Active projects (`status` not in `PROPOSED`, `COMPLETED`, `REJECTED`) with `time_elapsed_ratio > 0.70` and `physical_progress_pct < 20.0` are flagged `is_stagnant = True`.
+- **Achieved Validation Metrics** (on `processed_mplads_data.parquet`, 636 completed rows):
+  - Best Regressor: `RandomForestRegressor`
+  - **MAE**: `11.924 days` (Target $\le 18\text{ days}$)
+  - **RMSE**: `15.056 days` | **$R^2$**: `0.415`
+- **Serialization**: `ml_engine/saved_models/delay_model.joblib`.
 
 ---
 
-## 3. Pipeline 2: Duplicate Work & Spatial Overlap Detector
+## 3. Pipeline 2: Duplicate Work & Spatial Overlap Detector (`duplicate_detector.py`)
 
 ### 3.1 Problem Formulation
 Prevent duplicate fund allocation where a proposed project matches an existing or recently sanctioned work in both textual description and physical location.
 
 ### 3.2 Dual-Stage Detection Pipeline
-1. **Spatial Proximity Filter (Haversine Distance)**:
-   - Calculate geodesic distance between the candidate project $(\phi_1, \lambda_1)$ and all historical projects in the same district $(\phi_2, \lambda_2)$:
-   $$d = 2R \arcsin \left(\sqrt{\sin^2\left(\frac{\Delta\phi}{2}\right) + \cos\phi_1 \cos\phi_2 \sin^2\left(\frac{\Delta\lambda}{2}\right)}\right)$$
-   - Retain only candidates within a radius threshold $d \le 300 \text{ meters}$.
+1. **Spatial Proximity Filter (BallTree + Haversine Distance)**:
+   - Indexes project coordinates in radians using `sklearn.neighbors.BallTree(metric='haversine')` and verifies exact geodesic distance via `haversine_distance_meters`.
+   - Default search radius: `500 meters` (`critical_radius_meters = 300m`).
 2. **Text Semantic Similarity (Scikit-learn TF-IDF + Cosine Similarity)**:
-   - Apply `TfidfVectorizer(ngram_range=(1, 3), stop_words='english')` on `title` + `description`.
-   - Compute cosine similarity matrix between candidate text vector $u$ and nearby project vectors $v$:
-   $$\text{Similarity}(u, v) = \frac{u \cdot v}{\|u\| \|v\|}$$
-3. **Threshold Logic**:
-   - If $\text{Distance} \le 300\text{m}$ AND $\text{Similarity} \ge 0.70 \implies \text{CRITICAL\_DUPLICATE\_WARNING}$.
-   - If $\text{Distance} \le 500\text{m}$ AND $\text{Similarity} \ge 0.50 \implies \text{MODERATE\_OVERLAP\_ALERT}$.
+   - Applies `TfidfVectorizer(ngram_range=(1, 3), stop_words='english', sublinear_tf=True)` on `title + " " + description` (with stop-word fallback for tiny corpora).
+3. **Tiered Threshold Logic** (excluding self-matches by `project_code` / `id`):
+   - $\text{Distance} \le 300\text{m}$ AND $\text{Similarity} \ge 0.70 \implies \text{CRITICAL\_DUPLICATE\_WARNING}$.
+   - $\text{Distance} \le 500\text{m}$ AND $\text{Similarity} \ge 0.50 \implies \text{MODERATE\_OVERLAP\_ALERT}$.
+- **Serialization**: `ml_engine/saved_models/duplicate_index.joblib`.
 
 ---
 
-## 4. Pipeline 3: Cost Outlier & Schedule of Rates (SOR) Validator
+## 4. Pipeline 3: Cost Outlier & Schedule of Rates (SOR) Validator (`cost_anomaly.py`)
 
 ### 4.1 Problem Formulation
-Detect anomalous budget estimates deviating significantly from benchmark rates for comparable asset specifications (e.g. cost per meter of cement concrete road or cost per solar street light unit).
+Detect anomalous budget estimates deviating significantly from regional Schedule of Rates (SOR) benchmarks or exhibiting severe expenditure-to-progress divergence.
 
-### 4.2 Algorithm & Logic (Scikit-learn Isolation Forest)
-- **Feature Vector**:
-  - `cost_per_unit`: Normalized cost calculated from description metrics.
-  - `cost_to_duration_ratio`: $\frac{\text{Estimated Cost}}{\text{Planned Duration}}$.
-  - `district_cost_factor`: Relative labor and material index of the district.
-- **Model**: `IsolationForest(contamination=0.05, random_state=42)`.
-- **Outlier Flag**: Projects receiving an anomaly score $s < -0.2$ are flagged with `is_anomaly = True` and surfaced on the District Collector scrutiny inbox with the specific deviation magnitude.
+### 4.2 Hybrid Detection Logic
+- **SOR Norm & Z-Score**: Computes category median/mean/std and district cost adjustment factor (`[0.85, 1.25]`), flagging `sor_deviation_pct > 35.0%`.
+- **Expenditure-vs-Progress Divergence**: Flags projects with `expenditure_pct >= 50%` and `physical_progress_pct < 25%` (or `expenditure_to_progress_ratio >= 2.5` with `expenditure_pct >= 25%`).
+- **Isolation Forest Pipeline**: `StandardScaler` + `IsolationForest(contamination=0.05, n_estimators=150, random_state=42)` on `estimated_cost_log`, `cost_to_duration_ratio`, `sor_deviation_ratio`, `expenditure_to_progress_ratio`, and `category_encoded`, flagging `decision_function < -0.15`.
+- **Serialization**: `ml_engine/saved_models/cost_model.joblib`.
 
 ---
 
-## 5. Pipeline 4: Fund Lapse Risk & Expenditure Pacing Forecaster
+## 5. Pipeline 4: Payment Anomaly & Tranche Pattern Detector (`payment_anomaly.py`)
 
-### 5.1 Problem Formulation
-Predict whether a constituency's unspent entitlement will exceed the permissible rollover threshold by March 31st of the current fiscal year.
-
-### 5.2 Pacing Formula & Linear Trend
-$$\text{Expected Pacing} = \frac{\text{Days Elapsed in Fiscal Year}}{365} \times \text{Annual Entitlement}$$
-$$\text{Pacing Deficit} = \text{Expected Pacing} - \text{Cumulative Actual Expenditure}$$
-- If $\text{Pacing Deficit} > ₹ 1.50 \text{ Crore}$ with less than 90 days remaining, generate automated escalation alert to the District Authority and MP recommending accelerated sanction of pipeline works.
+### 5.1 Irregular Disbursement Rules
+Supports both project summary payloads and granular payment tranche logs (supporting ISO `YYYY-MM-DD` and Indian `DD/MM/YYYY` dates):
+1. **March-Rush Spending (`MARCH_RUSH_SPENDING`)**: Flags when $\ge 40\%$ of disbursed funds are released in March (right before March 31 fiscal year-end) and represent $\ge 25\%$ of sanctioned cost.
+2. **Milestone-Skipping Payments (`MILESTONE_SKIPPING_PAYMENT`)**: Flags when $\ge 90\%$ of sanctioned funds are disbursed while `physical_progress_pct < 50%`.
+3. **Unverified Vendor Burst (`UNVERIFIED_VENDOR_BURST`)**: Flags $\ge 4$ tranches within a 30-day window (or summary `tranche_count >= 4`) to an unverified or low-rated (`efficiency_rating < 3.0`) agency.
+4. **Over-Disbursement (`OVER_DISBURSEMENT`)**: Integrates Member 2's `is_over_disbursed` / `has_unmatched_expenditure` reconciliation flags.
 
 ---
 
-## 6. Directory Layout for ML Lab
+## 6. Actual Directory Layout (`ml_engine/`)
 
-```
+```text
 ml_engine/
+├── requirements.txt                      # pandas, numpy, scikit-learn, scipy, joblib, fastparquet
 ├── data/
-│   ├── raw/                      # Baseline synthetic MPLADS historical records
-│   └── processed/                # Normalized feature matrices (.parquet / .csv)
-├── notebooks/
-│   ├── 01_eda_and_data_generation.ipynb
-│   ├── 02_delay_prediction_experiments.ipynb
-│   └── 03_duplicate_detection_experiments.ipynb
-├── pipelines/
-│   ├── train_delay_model.py      # Standalone training script for delay regressor
-│   ├── train_duplicate_index.py  # Builds spatial BallTree and TF-IDF index
-│   └── train_cost_anomaly.py     # Fits Isolation Forest on historical costs
-├── saved_models/
-│   ├── delay_model_v1.joblib
-│   ├── tfidf_vectorizer_v1.joblib
-│   └── cost_anomaly_v1.joblib
-└── requirements.txt              # pandas, scikit-learn, numpy, scipy, joblib
+│   ├── raw/                              # Baseline raw datasets (gitignored)
+│   └── processed/
+│       ├── processed_mplads_data.parquet # 2,004 rows, 48 engineered features (Member 2)
+│       ├── processed_mplads_data.csv
+│       ├── edge_cases_benchmark.parquet  # 4 curated anomaly edge cases (Member 2)
+│       └── edge_cases_benchmark.csv
+├── preprocessing/                        # Member 2: Cleaning, merging, features & normalization
+│   ├── __init__.py
+│   ├── cleaning.py
+│   ├── reconciliation.py
+│   ├── features.py
+│   ├── normalization.py
+│   └── benchmark_generator.py
+├── detection/                            # Member 3: Anomaly & prediction modules
+│   ├── __init__.py
+│   ├── cost_anomaly.py                   # Subtask 3.1: SOR + divergence + Isolation Forest
+│   ├── delay_predictor.py                # Subtask 3.2: Delay regressor/classifier + stagnant rule
+│   ├── duplicate_detector.py             # Subtask 3.3: BallTree Haversine + TF-IDF Cosine
+│   ├── payment_anomaly.py                # Subtask 3.4: March-rush, milestone-skip & burst rules
+│   ├── train.py                          # Subtask 3.5: CLI training & joblib serialization
+│   └── inference.py                      # Subtask 3.5: DetectionService & API helper functions
+├── risk_engine/                          # Member 4: Hybrid 0-100 risk engine & XAI (upcoming)
+├── saved_models/                         # Serialized models (generated by train.py; *.joblib gitignored)
+│   ├── .gitkeep
+│   ├── training_metrics.json             # Latest training & edge-case verification summary
+│   ├── cost_model.joblib
+│   ├── delay_model.joblib
+│   └── duplicate_index.joblib
+└── tests/                                # 25 unit & integration tests across M2 & M3
+    ├── test_cleaning.py
+    ├── test_reconciliation.py
+    ├── test_features.py
+    ├── test_normalization.py
+    ├── test_benchmark_pipeline.py
+    ├── test_cost_anomaly.py
+    ├── test_delay_predictor.py
+    ├── test_duplicate_detector.py
+    ├── test_payment_anomaly.py
+    └── test_inference_service.py
 ```
+
+---
+
+## 7. Modular Inference Interface (`ml_engine/detection/inference.py`)
+
+FastAPI routers (Member 1) and the Risk Engine (Member 4) can call either `DetectionService` or module-level helpers (auto-training if `.joblib` artifacts are absent):
+
+- `detect_cost_anomaly(project)` $\rightarrow$ `CostAnomalyResult` dict
+- `predict_delay(project)` $\rightarrow$ `DelayPredictionResult` dict (aligned with `POST /api/v1/ai/predict-delay`)
+- `detect_duplicates(project, radius_meters=500.0, min_similarity=0.50)` $\rightarrow$ `DuplicateDetectionResult` dict (aligned with `POST /api/v1/ai/detect-duplicates`)
+- `detect_payment_anomaly(project, payments=None)` $\rightarrow$ `PaymentAnomalyResult` dict
+- `analyze_project(project, payments=None)` $\rightarrow$ Unified bundle containing all 4 detection dicts, `summary_flags` (mapped to `AIRiskAssessment` columns), and `ai_precheck` (for `POST /api/v1/projects`).

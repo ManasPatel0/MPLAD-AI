@@ -277,6 +277,16 @@
   }
   ```
 
+### 5.4 Unified Project Anomaly Detection (`ml_engine.detection.inference.analyze_project`)
+Used internally by `POST /api/v1/projects` (`ai_precheck`) and `POST /api/v1/ai/analyze-project`:
+- **Underlying Service**: `ml_engine.detection.inference.DetectionService`
+- **Returned Bundle**:
+  - `cost_anomaly`: `cost_anomaly_flag`, `cost_anomaly_score`, `sor_benchmark_cost`, `sor_deviation_pct`, `cost_variance_zscore`, `reasons`
+  - `delay_prediction`: `predicted_delay_days`, `delay_probability`, `risk_level`, `is_stagnant`, `top_contributing_factors`
+  - `duplicate_detection`: `duplicate_found`, `alert_level`, `highest_similarity`, `closest_distance_meters`, `matches`
+  - `payment_anomaly`: `payment_anomaly_flag`, `payment_anomaly_score`, `march_rush_flag`, `milestone_skipping_flag`, `unverified_vendor_burst_flag`, `over_disbursed_flag`, `triggered_rules`
+  - `summary_flags` & `ai_precheck`: flat flags mapped directly to `ai_risk_assessments` and `POST /api/v1/projects` responses.
+
 ---
 
 ## 6. Citizen Public Portal (`/api/v1/citizen`)
