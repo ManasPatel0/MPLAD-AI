@@ -110,9 +110,9 @@ MPLAD-AI/
     ├── data/processed/         # Standardized benchmark Parquet & CSV datasets
     ├── preprocessing/          # Member 2: Cleaning, reconciliation, features & normalization
     ├── detection/              # Member 3: Cost, delay, duplicate, payment & inference service
-    ├── risk_engine/            # Member 4: Hybrid 0-100 risk scoring & XAI
+    ├── risk_engine/            # Member 4: Hybrid 0-100 risk scoring, XAI, remedial & feedback loop
     ├── saved_models/           # Serialized model artifacts (.joblib) & training_metrics.json
-    └── tests/                  # Unit & integration tests for preprocessing and detection
+    └── tests/                  # Unit & integration tests for preprocessing, detection & risk engine
 `
 
 ---
@@ -206,7 +206,7 @@ npm run dev
 ### 🧪 Verification & Health Check Results (Phase 1 & ML Engine)
 - **Backend Health Tests**: Run `python -m unittest tests/test_health.py` (4 passing tests verifying `/`, `/api/v1/health`, payload contracts, and 404 standard errors).
 - **Frontend Build Verification**: Run `npm run build` in `frontend` (TypeScript `tsc` compiles clean, Vite bundles production assets in `< 5s`).
-- **ML Engine Training & Tests (Members 2 & 3)**:
+- **ML Engine Training & Tests (Members 2, 3 & 4)**:
   ```bash
   # From repository root (Python 3.11+ recommended)
   python3 -m venv .venv
@@ -216,6 +216,6 @@ npm run dev
   # Train and serialize detection models into ml_engine/saved_models/
   python -m ml_engine.detection.train
 
-  # Run all 25 preprocessing, detection, and inference tests
+  # Run all 46 preprocessing, detection, risk scoring, XAI, and inference tests
   python -m unittest discover -s ml_engine/tests -v
   ```

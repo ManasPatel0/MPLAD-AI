@@ -115,5 +115,6 @@ All team members must write descriptive commit messages following the Convention
   - **Backend & Schema Freeze (Completed)**: Member 1 provides SQLAlchemy 2.0 ORM models, ingestion service, and core REST gateway.
   - **Processed Dataset Freeze (Completed)**: Member 2 exports `processed_mplads_data.parquet` and `edge_cases_benchmark.parquet`.
   - **Detection Models Freeze (Completed)**: Member 3 exports `.joblib` weights via `ml_engine/detection/train.py` and exposes `ml_engine/detection/inference.py`.
-  - **Risk Engine & AI API Wiring (Next)**: Member 4 & Member 1 finalize `ml_engine/risk_engine/` and `/api/v1/ai/*` endpoints.
+  - **Risk Engine & XAI Freeze (Completed)**: Member 4 implements `ml_engine/risk_engine/` (`RiskEngineService`, `assess_project_risk`, `build_orm_assessment_payload`, `submit_reviewer_feedback`).
+  - **Backend AI API Wiring (Next)**: Member 1 connects `ml_engine.detection.inference` and `ml_engine.risk_engine` to `/api/v1/ai/*` endpoints.
   - **Final Code Freeze**: 24 hours before demo presentation.

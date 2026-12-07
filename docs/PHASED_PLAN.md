@@ -12,7 +12,7 @@ Each member owns **1 Flowchart Domain and 5 dedicated Subtasks** (Detailed in [T
 | **Member 1 (Lead)** | System Architect & Backend Lead | 1. Data Sources, 2. Ingestion & Storage, API Gateway | FastAPI Gateway, Docker Compose, Neon/Postgres DB, RBAC, CI/CD | **Completed (1.1–1.5)** |
 | **Member 2** | Data Preprocessing Specialist | 3. Data Preprocessing & Feature Engineering | Cleaning Pipelines, Source Integration, Standardized Parquet Dataset | **Completed (2.1–2.5)** |
 | **Member 3** | ML Engineer 1 (Detection Specialist)| 4. Analysis & Detection Modules | Cost Anomaly, Delay Regressor, Duplicate (NLP+Geo), Payment Anomaly, Inference Service | **Completed (3.1–3.5)** |
-| **Member 4** | ML Engineer 2 (Risk & Explainable AI)| 5. Risk Scoring & 8. Continuous Feedback Loop | 0-100 Hybrid Risk Engine, XAI Reasoning, Remedial Recommendations | Pending |
+| **Member 4** | ML Engineer 2 (Risk & Explainable AI)| 5. Risk Scoring & 8. Continuous Feedback Loop | 0-100 Hybrid Risk Engine, XAI Reasoning, Remedial Recommendations | **Completed (4.1–4.5)** |
 | **Member 5** | Frontend Lead (Dashboards & Reports) | 6. Web Application (KPIs, Explorer, Analytics, Exports) | React 18 + Vite Shell, Executive KPIs, Multi-Filter Explorer, PDF Export | In Progress |
 | **Member 6** | Frontend & GIS Specialist (Maps & Dossier)| 6. India GIS Map, Detailed Project Dossier & XAI Views | Interactive Leaflet Map, Flagged Heatmap, Deep-dive Project Dossier | Pending |
 
@@ -37,8 +37,8 @@ gantt
     Cost, Delay, Duplicate & Payment ML (M3):done,    p2_3, 2026-10-27, 2d
     Model Serialization & Inference API (M3):done,    p2_4, 2026-10-29, 1d
     section Phase 3: Risk Engine & API Wiring
-    Hybrid 0-100 Risk Engine & XAI (M4)     :active,  p3_1, 2026-10-30, 2d
-    Connect ML & Risk Routes in FastAPI (M1):         p3_2, 2026-10-31, 2d
+    Hybrid 0-100 Risk Engine & XAI (M4)     :done,    p3_1, 2026-10-30, 2d
+    Connect ML & Risk Routes in FastAPI (M1):active,  p3_2, 2026-10-31, 2d
     section Phase 4: Dashboards, GIS & Hardening
     Executive KPIs, Explorer & Exports (M5) :         p4_1, 2026-11-01, 2d
     India GIS Map & Project Dossier (M6)    :         p4_2, 2026-11-01, 2d
@@ -80,12 +80,12 @@ gantt
 
 ---
 
-### Phase 3: Hybrid Risk Engine, XAI & Backend AI Gateway (Next — Members 4 & 1)
+### Phase 3: Hybrid Risk Engine, XAI & Backend AI Gateway (In Progress — Members 4 & 1)
 - **Objective**: Aggregate Member 3's detection outputs into transparent 0–100 risk scores, human-readable XAI diagnostics, and live FastAPI `/api/v1/ai/*` endpoints.
-- **Member 4 (ML Engineer 2 — Risk & XAI)**:
-  - Implement `ml_engine/risk_engine/` combining `cost_anomaly_score`, `delay_probability`, `duplicate_similarity_score`, and `payment_anomaly_score` into a 0–100 score and 4 risk tiers (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
-  - Generate human-readable XAI explanations, remedial action checklists, and reviewer feedback loop (`Confirmed Anomaly`, `False Positive`, `Resolved`).
-- **Member 1 (Lead)**:
+- **Member 4 (ML Engineer 2 — Risk & XAI — Completed)**:
+  - Implemented `ml_engine/risk_engine/` (`scoring.py`, `explainer.py`, `remedial.py`, `feedback.py`, `service.py`) combining Member 3 signals and deterministic governance rules into a 0–100 score and 4 risk tiers (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
+  - Implemented Design Principle 7 neutral XAI explanations (`factor_breakdown` JSONB + evidence items), context-aware remedial checklists, reviewer feedback loop (`CONFIRMED_ANOMALY`, `FALSE_POSITIVE`, `RESOLVED`) with bounded calibration/retraining hooks, and `build_orm_assessment_payload()` for `AIRiskAssessment`.
+- **Member 1 (Lead — Next)**:
   - Wire `ml_engine.detection.inference` and `ml_engine.risk_engine` into `/api/v1/ai/predict-delay`, `/api/v1/ai/detect-duplicates`, `/api/v1/ai/fund-forecast`, and `POST /api/v1/projects` `ai_precheck`.
   - Persist predictions into `ai_risk_assessments`.
 - **Milestone 3 Acceptance**:
