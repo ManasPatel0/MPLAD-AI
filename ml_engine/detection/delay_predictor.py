@@ -325,6 +325,7 @@ class DelayPredictor:
 
         elapsed_series = pd.to_numeric(_series_or_default(df, "time_elapsed_ratio", 0.0), errors="coerce").fillna(0.0)
         progress_series = pd.to_numeric(_series_or_default(df, "physical_progress_pct", 0.0), errors="coerce").fillna(0.0).clip(0.0, 100.0)
+        status_series = _series_or_default(df, "status", "IN_PROGRESS").fillna("IN_PROGRESS").astype(str).str.upper()
 
         results: List[DelayPredictionResult] = []
         for idx in range(len(df)):
@@ -332,8 +333,15 @@ class DelayPredictor:
             prob = float(np.clip(pred_probs[idx], 0.0, 1.0))
             elapsed = float(elapsed_series.iloc[idx])
             progress = float(progress_series.iloc[idx])
+            proj_status = str(status_series.iloc[idx])
 
-            is_stagnant = (elapsed > self.stagnant_elapsed_threshold) and (progress < self.stagnant_progress_threshold)
+            # Stagnation only applies to active execution states, not unstarted PROPOSED or finished works
+            active_for_stagnation = proj_status not in {"PROPOSED", "COMPLETED", "REJECTED"}
+            is_stagnant = (
+                active_for_stagnation
+                and (elapsed > self.stagnant_elapsed_threshold)
+                and (progress < self.stagnant_progress_threshold)
+            )
             if is_stagnant:
                 prob = max(prob, 0.85 if elapsed > 1.0 else 0.78)
                 days = max(days, 45.0)
