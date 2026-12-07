@@ -7,6 +7,8 @@ import sys
 import tempfile
 import unittest
 import uuid
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
@@ -118,6 +120,48 @@ class TestRiskEngineIntegration(unittest.TestCase):
             recal = service.recalibrate_and_retrain(retrain_models=False, min_samples_per_domain=5)
             self.assertEqual(recal["calibration"]["status"], "CALIBRATED")
             self.assertEqual(service.scorer.config.calibration_version, 2)
+
+            # Verify assess_batch includes ai_precheck matching analyze_project contract
+            self.assertIn("ai_precheck", results[0]["detection_bundle"])
+
+    def test_decimal_date_series_and_retrain_refreshes_detection_service(self) -> None:
+        orm_series = pd.Series(
+            {
+                "id": uuid.uuid4(),
+                "project_code": "MPLADS-ORM-SER-01",
+                "title": "Solar Street Light Installation in Rohania Block",
+                "description": "Installation of 50 solar street lights in Rohania Block",
+                "category": "COMMUNITY_INFRASTRUCTURE",
+                "priority_quota": "SC_MANDATE",
+                "estimated_cost": Decimal("2550000.00"),
+                "sanctioned_cost": Decimal("2500000.00"),
+                "actual_expenditure": Decimal("2400000.00"),
+                "physical_progress_pct": Decimal("15.00"),
+                "status": "IN_PROGRESS",
+                "latitude": Decimal("25.3181000"),
+                "longitude": Decimal("82.9742000"),
+                "recommendation_date": date(2023, 5, 1),
+                "sanction_date": date(2023, 6, 1),
+                "target_completion_date": date(2024, 1, 1),
+            }
+        )
+        res = assess_project_risk(orm_series)
+        json.dumps(res)
+        self.assertEqual(res["risk_level"], "CRITICAL")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            svc = RiskEngineService(
+                models_dir=tmp / "models",
+                feedback_path=tmp / "fb.jsonl",
+                calibration_path=tmp / "cal.json",
+            )
+            old_det = svc.detection_service
+            for i in range(5):
+                svc.submit_feedback(f"MPLADS-RF-{i}", "Confirmed Anomaly", primary_domain="cost")
+            retrain_out = svc.recalibrate_and_retrain(retrain_models=True, min_samples_per_domain=5)
+            self.assertTrue(retrain_out["retrained"])
+            self.assertIsNot(svc.detection_service, old_det)
 
 
 if __name__ == "__main__":

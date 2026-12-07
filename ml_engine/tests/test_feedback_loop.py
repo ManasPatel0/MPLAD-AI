@@ -95,6 +95,11 @@ class TestFeedbackLoopManager(unittest.TestCase):
             report = mgr.calibrate_thresholds_and_weights(min_samples_per_domain=5)
             self.assertEqual(report["status"], "CALIBRATED")
             self.assertEqual(report["calibration_version"], 2)
+
+            # Repeating calibration with no new feedback must not mutate weights again
+            repeat_report = mgr.calibrate_thresholds_and_weights(min_samples_per_domain=5)
+            self.assertEqual(repeat_report["status"], "ALREADY_CALIBRATED")
+            self.assertEqual(repeat_report["calibration_version"], 2)
             cfg = report["config"]
             self.assertGreater(cfg["cost_weight"], cfg["duplicate_weight"])
             self.assertAlmostEqual(

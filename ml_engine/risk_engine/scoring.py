@@ -147,6 +147,7 @@ class RiskWeightsConfig:
     multi_domain_3_floor: float = 82.0
     anomaly_score_threshold: float = 50.0
     calibration_version: int = 1
+    last_calibrated_feedback_count: int = 0
 
     def normalized_weights(self) -> Dict[str, float]:
         """Return strictly positive domain weights normalized to sum to 1.0."""
@@ -295,13 +296,20 @@ class HybridRiskScorer:
     ) -> List[GovernanceRuleHit]:
         hits: List[GovernanceRuleHit] = []
 
-        actual_exp = _to_float(project.get("actual_expenditure"), 0.0)
-        sanc_cost = _to_float(project.get("sanctioned_cost"), 0.0)
+        actual_exp = max(0.0, _to_float(project.get("actual_expenditure"), 0.0))
+        raw_sanc = project.get("sanctioned_cost")
+        has_explicit_zero_sanc = (
+            raw_sanc is not None
+            and _is_present(raw_sanc)
+            and _to_float(raw_sanc, 0.0) <= 0.0
+        )
+        sanc_cost = max(0.0, _to_float(raw_sanc, 0.0))
 
-        # Rule 1: Expenditure recorded prior to sanction or on rejected work
+        # Rule 1: Expenditure recorded prior to sanction, on rejected work, or with explicit zero sanction
         if actual_exp > 0 and (
             status_upper in {"PROPOSED", "REJECTED"}
             or _to_bool(project.get("has_unmatched_expenditure"), False)
+            or has_explicit_zero_sanc
         ):
             hits.append(
                 GovernanceRuleHit(
@@ -572,8 +580,14 @@ class HybridRiskScorer:
             for drv, sw in zip(unique_drivers, share_weights):
                 dimension_points[drv] = round(dimension_points[drv] + escalation_uplift * (sw / w_sum), 4)
 
+        raw_sum = sum(dimension_points.values())
+        if raw_sum > final_score and raw_sum > 0.0:
+            # Proportionally scale down when uncapped ML + governance sum exceeds 100.0
+            scale_factor = final_score / raw_sum
+            dimension_points = {k: v * scale_factor for k, v in dimension_points.items()}
+
         rounded_points = {k: round(v, 2) for k, v in dimension_points.items()}
-        # Ensure exact accounting parity with final_score
+        # Ensure exact accounting parity with final_score (residual <= a few cents from rounding)
         if final_score > 0.0:
             diff = round(final_score - sum(rounded_points.values()), 2)
             if abs(diff) >= 0.01:

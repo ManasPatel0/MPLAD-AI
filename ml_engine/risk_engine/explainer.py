@@ -135,13 +135,13 @@ class RiskExplainer:
         # 2. Collect concrete metric-backed evidence items
         evidence: List[EvidenceItem] = []
 
-        est_cost = _to_float(project.get("estimated_cost"), 0.0)
-        sanc_cost = _to_float(project.get("sanctioned_cost"), est_cost)
+        est_cost = max(0.0, _to_float(project.get("estimated_cost"), 0.0))
+        sanc_cost = max(0.0, _to_float(project.get("sanctioned_cost"), est_cost))
         if sanc_cost <= 0:
             sanc_cost = est_cost
-        actual_exp = _to_float(project.get("actual_expenditure"), 0.0)
-        exp_pct = (actual_exp / sanc_cost) * 100.0 if sanc_cost > 0 else _to_float(project.get("expenditure_pct"), 0.0)
-        progress_pct = _to_float(delay_res.get("physical_progress_pct"), _to_float(project.get("physical_progress_pct"), 0.0))
+        actual_exp = max(0.0, _to_float(project.get("actual_expenditure"), 0.0))
+        exp_pct = (actual_exp / sanc_cost) * 100.0 if sanc_cost > 0 else max(0.0, _to_float(project.get("expenditure_pct"), 0.0))
+        progress_pct = max(0.0, min(100.0, _to_float(delay_res.get("physical_progress_pct"), _to_float(project.get("physical_progress_pct"), 0.0))))
 
         # Cost & SOR evidence
         if _to_bool(cost_res.get("is_sor_inflated"), False):
@@ -242,21 +242,31 @@ class RiskExplainer:
         # Duplicate & Spatial Overlap evidence
         dup_matches = dup_res.get("matches") or []
         top_dup_code: Optional[str] = None
-        if _to_bool(dup_res.get("duplicate_found"), False) and dup_matches:
-            top_m = dup_matches[0]
-            top_dup_code = str(top_m.get("project_code") or top_m.get("project_id") or "")
-            dist_m = _to_float(top_m.get("distance_meters"), 0.0)
-            sim = _to_float(top_m.get("text_similarity_score"), 0.0)
+        if _to_bool(dup_res.get("duplicate_found"), False):
             alert_lvl = str(dup_res.get("alert_level") or "MODERATE_OVERLAP_ALERT")
+            if dup_matches:
+                top_m = dup_matches[0]
+                top_dup_code = str(top_m.get("project_code") or top_m.get("project_id") or "")
+                dist_m = _to_float(top_m.get("distance_meters"), 0.0)
+                sim = _to_float(top_m.get("text_similarity_score"), 0.0)
+                title_str = str(top_m.get("title") or "Unknown")
+                dup_expl = (
+                    f"Text similarity of {sim * 100:.1f}% detected with existing project "
+                    f"'{title_str}' ({top_dup_code}) located {dist_m:.1f} meters away."
+                )
+            else:
+                dist_m = _to_float(dup_res.get("closest_distance_meters"), 0.0)
+                sim = _to_float(dup_res.get("highest_similarity"), 0.0)
+                dup_expl = (
+                    f"Spatial and textual duplicate overlap detected ({sim * 100:.1f}% similarity "
+                    f"within {dist_m:.1f} meters)."
+                )
             evidence.append(
                 EvidenceItem(
                     domain="duplicate",
                     severity="CRITICAL" if alert_lvl == "CRITICAL_DUPLICATE_WARNING" else "HIGH",
                     headline="Potential Duplicate or Overlapping Work Nearby",
-                    explanation=(
-                        f"Text similarity of {sim * 100:.1f}% detected with existing project "
-                        f"'{top_m.get('title', 'Unknown')}' ({top_dup_code}) located {dist_m:.1f} meters away."
-                    ),
+                    explanation=dup_expl,
                     metric_label="Geo + NLP Match",
                     observed_value=f"{sim * 100:.1f}% sim at {dist_m:.1f}m",
                     benchmark_or_threshold="Alert if <=500m & >=50% sim",
@@ -293,6 +303,37 @@ class RiskExplainer:
                     benchmark_or_threshold="Compliance policy satisfied",
                 )
             )
+
+        # Ensure non-LOW risk scores always emit at least one concrete evidence item
+        if not evidence and score_result.risk_level != "LOW":
+            top_dims = sorted(
+                [d for d in dimensions if d["points_contributed"] > 0],
+                key=lambda d: d["points_contributed"],
+                reverse=True,
+            )[:2]
+            dim_summary = ", ".join(
+                f"{d['label']} ({d['points_contributed']:.1f} pts / {d['relative_weight_pct']:.1f}%)"
+                for d in top_dims
+            )
+            evidence.append(
+                EvidenceItem(
+                    domain=top_dims[0]["domain"] if top_dims else "cost",
+                    severity="HIGH" if score_result.risk_level in {"HIGH", "CRITICAL"} else "MEDIUM",
+                    headline="Composite Multi-Factor Risk Elevation",
+                    explanation=(
+                        f"Combined moderate indicators across multiple scoring dimensions elevated risk "
+                        f"into {score_result.risk_level} tier ({dim_summary or 'weighted signals'})."
+                    ),
+                    metric_label="Composite Score",
+                    observed_value=f"{score_result.risk_score:.1f}/100",
+                    benchmark_or_threshold="<= 30.0 Low Risk baseline",
+                )
+            )
+
+        # Enforce Design Principle 7 neutral terminology inside every evidence item
+        for ev in evidence:
+            ev.headline = sanitize_advisory_text(ev.headline)
+            ev.explanation = sanitize_advisory_text(ev.explanation)
 
         # 3. Local feature attribution list for Frontend Radar/Bar charts
         local_features = self._build_local_feature_attributions(
@@ -375,32 +416,44 @@ class RiskExplainer:
 
         sor_dev = max(0.0, _to_float(cost_res.get("sor_deviation_pct"), 0.0))
         exp_ratio = max(0.0, _to_float(cost_res.get("expenditure_to_progress_ratio"), 0.0))
-        if dim_map.get("cost", 0.0) > 0:
+        cost_pts = dim_map.get("cost", 0.0)
+        if cost_pts > 0:
+            cost_sub: List[Dict[str, Any]] = []
             if _to_bool(cost_res.get("is_sor_inflated"), False) or sor_dev > 15.0:
-                candidates.append(
+                cost_sub.append(
                     {
                         "feature": "SOR Cost Deviation %",
                         "domain": "cost",
-                        "raw_magnitude": round(dim_map["cost"] * (0.65 if sor_dev > 35 else 0.35), 2),
+                        "sub_weight": 0.65 if sor_dev > 35.0 else 0.45,
                         "value_display": f"+{sor_dev:.1f}%",
                     }
                 )
             if _to_bool(cost_res.get("has_progress_divergence"), False) or exp_ratio > 1.3:
-                candidates.append(
+                cost_sub.append(
                     {
                         "feature": "Expenditure-to-Progress Ratio",
                         "domain": "cost",
-                        "raw_magnitude": round(dim_map["cost"] * 0.55, 2),
+                        "sub_weight": 0.55,
                         "value_display": f"{exp_ratio:.2f}x",
                     }
                 )
-            if not any(c["domain"] == "cost" for c in candidates):
-                candidates.append(
+            if not cost_sub:
+                cost_sub.append(
                     {
                         "feature": "Multivariate Cost Profile",
                         "domain": "cost",
-                        "raw_magnitude": round(dim_map["cost"], 2),
+                        "sub_weight": 1.0,
                         "value_display": f"score {_to_float(cost_res.get('cost_anomaly_score'), 0.0):.2f}",
+                    }
+                )
+            sub_total = sum(s["sub_weight"] for s in cost_sub)
+            for item in cost_sub:
+                candidates.append(
+                    {
+                        "feature": item["feature"],
+                        "domain": "cost",
+                        "raw_magnitude": round(cost_pts * (item["sub_weight"] / sub_total), 2),
+                        "value_display": item["value_display"],
                     }
                 )
 

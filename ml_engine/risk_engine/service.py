@@ -33,6 +33,17 @@ from ml_engine.risk_engine.scoring import (
 )
 
 
+def _coerce_project_mapping(project: Any) -> Dict[str, Any]:
+    """Convert dict, Mapping, pandas Series, or Pydantic model into a plain dict."""
+    if isinstance(project, pd.Series):
+        return project.to_dict()
+    if hasattr(project, "model_dump"):
+        return dict(project.model_dump())
+    if isinstance(project, Mapping):
+        return dict(project)
+    raise TypeError(f"Unsupported project payload type: {type(project).__name__}")
+
+
 def _safe_uuid_str(value: Any) -> Optional[str]:
     """Return canonical UUID string if value is a valid UUID, else None."""
     if value is None:
@@ -127,7 +138,9 @@ class RiskEngineService:
         feedback_path: Optional[Path] = None,
         calibration_path: Optional[Path] = None,
     ) -> None:
-        self.detection_service = detection_service or get_detection_service(models_dir=models_dir)
+        self._models_dir = Path(models_dir) if models_dir else None
+        self._injected_detection_service = detection_service is not None
+        self.detection_service = detection_service or get_detection_service(models_dir=self._models_dir)
         self.feedback_manager = FeedbackLoopManager(
             feedback_path=feedback_path,
             calibration_path=calibration_path,
@@ -184,23 +197,24 @@ class RiskEngineService:
 
     def assess_project(
         self,
-        project: Mapping[str, Any],
+        project: Mapping[str, Any] | pd.Series,
         payments: Optional[Sequence[Mapping[str, Any]]] = None,
         detection_bundle: Optional[Mapping[str, Any]] = None,
         duplicate_radius_meters: float = 500.0,
         project_id: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Run end-to-end anomaly detection + hybrid risk scoring + XAI + remedial plan."""
+        proj_dict = _coerce_project_mapping(project)
         bundle = (
             detection_bundle
             if detection_bundle is not None
             else self.detection_service.analyze_project(
-                project,
+                proj_dict,
                 payments=payments,
                 duplicate_radius_meters=duplicate_radius_meters,
             )
         )
-        return self._assemble_assessment(project, bundle, project_id=project_id)
+        return self._assemble_assessment(proj_dict, bundle, project_id=project_id)
 
     def assess_batch(
         self,
@@ -233,6 +247,27 @@ class RiskEngineService:
             delay_d = delay_r.to_dict()
             dup_d = dup_r.to_dict()
             pay_d = pay_r.to_dict()
+            any_anomaly = bool(
+                cost_d["cost_anomaly_flag"]
+                or delay_d["is_stagnant"]
+                or delay_d["risk_level"] in {"HIGH", "CRITICAL"}
+                or dup_d["duplicate_found"]
+                or pay_d["payment_anomaly_flag"]
+            )
+            if dup_d["duplicate_found"]:
+                precheck_msg = (
+                    f"Potential duplicate work detected ({dup_d['alert_level']}, "
+                    f"similarity={dup_d['highest_similarity']:.2f})."
+                )
+            elif cost_d["cost_anomaly_flag"]:
+                precheck_msg = "Cost anomaly / SOR deviation flagged for administrative scrutiny."
+            elif pay_d["payment_anomaly_flag"]:
+                precheck_msg = "Irregular payment or tranche pattern flagged for review."
+            elif delay_d["is_stagnant"]:
+                precheck_msg = "Project flagged as stagnant based on elapsed timeline vs physical progress."
+            else:
+                precheck_msg = "Project passed initial automated eligibility and non-duplication pre-checks."
+
             bundle = {
                 "project_code": rec.get("project_code"),
                 "cost_anomaly": cost_d,
@@ -251,13 +286,13 @@ class RiskEngineService:
                     "duplicate_similarity_score": dup_d["highest_similarity"],
                     "payment_anomaly_flag": pay_d["payment_anomaly_flag"],
                     "payment_anomaly_score": pay_d["payment_anomaly_score"],
-                    "any_anomaly_detected": bool(
-                        cost_d["cost_anomaly_flag"]
-                        or delay_d["is_stagnant"]
-                        or delay_d["risk_level"] in {"HIGH", "CRITICAL"}
-                        or dup_d["duplicate_found"]
-                        or pay_d["payment_anomaly_flag"]
-                    ),
+                    "any_anomaly_detected": any_anomaly,
+                },
+                "ai_precheck": {
+                    "duplicate_flag": dup_d["duplicate_found"],
+                    "cost_anomaly_flag": cost_d["cost_anomaly_flag"],
+                    "predicted_delay_days": delay_d["predicted_delay_days"],
+                    "message": precheck_msg,
                 },
             }
             assessments.append(self._assemble_assessment(rec, bundle))
@@ -302,17 +337,23 @@ class RiskEngineService:
         self,
         retrain_models: bool = False,
         min_samples_per_domain: int = 5,
+        force: bool = False,
     ) -> Dict[str, Any]:
         """Calibrate risk weights/thresholds (and optionally retrain Member 3 models)."""
         if retrain_models:
             report = self.feedback_manager.trigger_continuous_retraining(
-                min_samples_per_domain=min_samples_per_domain
+                models_dir=self._models_dir,
+                min_samples_per_domain=min_samples_per_domain,
+                force=force,
             )
+            if not self._injected_detection_service:
+                self.detection_service = get_detection_service(models_dir=self._models_dir)
         else:
             report = {
                 "retrained": False,
                 "calibration": self.feedback_manager.calibrate_thresholds_and_weights(
-                    min_samples_per_domain=min_samples_per_domain
+                    min_samples_per_domain=min_samples_per_domain,
+                    force=force,
                 ),
             }
         self.refresh_calibration()
@@ -405,9 +446,11 @@ def get_feedback_summary() -> Dict[str, Any]:
 def recalibrate_risk_engine(
     retrain_models: bool = False,
     min_samples_per_domain: int = 5,
+    force: bool = False,
 ) -> Dict[str, Any]:
     """Module-level helper triggering threshold calibration and optional retraining."""
     return get_risk_engine_service().recalibrate_and_retrain(
         retrain_models=retrain_models,
         min_samples_per_domain=min_samples_per_domain,
+        force=force,
     )

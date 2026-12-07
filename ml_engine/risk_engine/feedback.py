@@ -103,7 +103,7 @@ class FeedbackLoopManager:
         dimension_signals_snapshot: Optional[Mapping[str, float]] = None,
     ) -> FeedbackRecord:
         """Validate and append a reviewer feedback verdict to the JSONL ledger."""
-        clean_code = str(project_code or "").strip()
+        clean_code = str(project_code or "").strip().upper()
         if not clean_code:
             raise ValueError("project_code is required when submitting reviewer feedback.")
 
@@ -149,12 +149,17 @@ class FeedbackLoopManager:
         if not self.feedback_path.exists():
             return []
         records: List[FeedbackRecord] = []
+        valid_fields = {f for f in FeedbackRecord.__dataclass_fields__}
         for line in self.feedback_path.read_text(encoding="utf-8").splitlines():
             stripped = line.strip()
             if not stripped:
                 continue
-            data = json.loads(stripped)
-            records.append(FeedbackRecord(**data))
+            try:
+                data = json.loads(stripped)
+            except json.JSONDecodeError:
+                continue
+            filtered = {k: v for k, v in data.items() if k in valid_fields}
+            records.append(FeedbackRecord(**filtered))
         return records
 
     def get_summary(self) -> Dict[str, Any]:
@@ -224,10 +229,25 @@ class FeedbackLoopManager:
         min_samples_per_domain: int = 5,
         high_fp_threshold: float = 0.35,
         high_precision_threshold: float = 0.80,
+        force: bool = False,
     ) -> Dict[str, Any]:
         """Fine-tune domain weights and alert margins within safe guardrails."""
         summary = self.get_summary()
         prev_cfg = self.load_calibration_config()
+
+        decided_global = (
+            summary["outcome_counts"]["CONFIRMED_ANOMALY"]
+            + summary["outcome_counts"]["FALSE_POSITIVE"]
+        )
+        if not force and decided_global <= prev_cfg.last_calibrated_feedback_count and prev_cfg.calibration_version > 1:
+            return {
+                "status": "ALREADY_CALIBRATED",
+                "calibration_version": prev_cfg.calibration_version,
+                "config": prev_cfg.to_dict(),
+                "adjustments": [],
+                "feedback_summary": summary,
+            }
+
         new_cfg = RiskWeightsConfig(**prev_cfg.to_dict())
 
         weight_attr_map = {
@@ -305,6 +325,7 @@ class FeedbackLoopManager:
             }
 
         new_cfg.calibration_version = prev_cfg.calibration_version + 1
+        new_cfg.last_calibrated_feedback_count = decided_global
         new_cfg.save(self.calibration_path)
 
         return {
@@ -322,13 +343,15 @@ class FeedbackLoopManager:
         models_dir: Optional[Path] = None,
         edge_path: Optional[Path] = None,
         min_samples_per_domain: int = 5,
+        force: bool = False,
     ) -> Dict[str, Any]:
         """Recalibrate risk weights from reviewer feedback and retrain detection models."""
         from ml_engine.detection.inference import clear_detection_service_cache
         from ml_engine.detection.train import train_and_save_models
 
         calibration_report = self.calibrate_thresholds_and_weights(
-            min_samples_per_domain=min_samples_per_domain
+            min_samples_per_domain=min_samples_per_domain,
+            force=force,
         )
         training_metrics = train_and_save_models(
             data_path=data_path,

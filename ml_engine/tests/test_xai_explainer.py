@@ -66,6 +66,44 @@ class TestXAIExplainer(unittest.TestCase):
         self.assertFalse(contains_accusatory_language(sanitized))
         self.assertIn("risk indicator", sanitized)
 
+    def test_medium_risk_and_empty_matches_duplicate_still_generate_evidence(self) -> None:
+        med_proj = {
+            "project_code": "MPLADS-MED-01",
+            "status": "IN_PROGRESS",
+            "agency_code": "AG-1",
+            "estimated_cost": 3000000.0,
+            "sanctioned_cost": 3000000.0,
+            "actual_expenditure": 1000000.0,
+            "physical_progress_pct": 30.0,
+        }
+        med_bundle = {
+            "cost_anomaly": {"cost_anomaly_flag": False, "cost_anomaly_score": 0.45, "sor_deviation_pct": 30.0},
+            "delay_prediction": {"predicted_delay_days": 18.0, "delay_probability": 0.48, "risk_level": "MEDIUM", "is_stagnant": False},
+            "duplicate_detection": {"duplicate_found": False, "alert_level": "NONE", "highest_similarity": 0.0, "matches": []},
+            "payment_anomaly": {"payment_anomaly_flag": False, "payment_anomaly_score": 0.35, "triggered_rules": []},
+        }
+        score_res = self.scorer.score(med_proj, med_bundle)
+        self.assertEqual(score_res.risk_level, "MEDIUM")
+        xai = self.explainer.explain(med_proj, med_bundle, score_res)
+        self.assertGreaterEqual(len(xai.evidence_items), 1)
+        self.assertNotIn("No material cost", xai.xai_explanation)
+
+        dup_bundle = {
+            "cost_anomaly": {},
+            "delay_prediction": {},
+            "duplicate_detection": {
+                "duplicate_found": True,
+                "alert_level": "MODERATE_OVERLAP_ALERT",
+                "highest_similarity": 0.72,
+                "closest_distance_meters": 280.0,
+                "matches": [],
+            },
+            "payment_anomaly": {},
+        }
+        dup_score = self.scorer.score(med_proj, dup_bundle)
+        dup_xai = self.explainer.explain(med_proj, dup_bundle, dup_score)
+        self.assertTrue(any(ev["domain"] == "duplicate" for ev in dup_xai.evidence_items))
+
 
 if __name__ == "__main__":
     unittest.main()

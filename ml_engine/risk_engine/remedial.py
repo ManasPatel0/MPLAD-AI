@@ -279,6 +279,34 @@ class RemedialActionGenerator:
                         trigger_source=rule_code,
                     )
                 )
+            elif rule_code == "STALLED_WORK_STATUS":
+                _add(
+                    RemedialActionItem(
+                        action_code="RESOLVE_STALLED_WORK_BOTTLENECKS",
+                        priority="HIGH",
+                        target_role="DISTRICT_COLLECTOR",
+                        title="Conduct Stalled Work Bottleneck Review",
+                        description=(
+                            "Convene District Nodal Officer and agency review to resolve execution "
+                            "bottlenecks and issue formal resumption or re-tendering directives."
+                        ),
+                        trigger_source=rule_code,
+                    )
+                )
+            elif rule_code == "LOW_EFFICIENCY_AGENCY":
+                _add(
+                    RemedialActionItem(
+                        action_code="INCREASE_AGENCY_SUPERVISION",
+                        priority="MEDIUM",
+                        target_role="DISTRICT_COLLECTOR",
+                        title="Increase Milestone Supervision for Low-Rated Agency",
+                        description=(
+                            "Enforce bi-weekly milestone tracking and pre-disbursement physical "
+                            "verification due to elevated historical agency delay patterns."
+                        ),
+                        trigger_source=rule_code,
+                    )
+                )
 
         # 7. Fallback / routine posture
         if not actions_by_code:

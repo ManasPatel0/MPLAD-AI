@@ -111,6 +111,76 @@ class TestHybridRiskScoringAndTiers(unittest.TestCase):
         self.assertAlmostEqual(sum(weights.values()), 1.0, places=5)
         self.assertAlmostEqual(weights["cost"], 0.6, places=5)
 
+    def test_over_100_cap_scales_dimension_points_proportionally(self) -> None:
+        heavy_proj = {
+            "project_code": "MPLADS-CAP-001",
+            "status": "STALLED",
+            "estimated_cost": 25000000.0,
+            "sanctioned_cost": 0.0,
+            "actual_expenditure": 26000000.0,
+            "physical_progress_pct": 5.0,
+            "latitude": 51.5,
+            "longitude": -0.1,
+            "efficiency_rating": 2.0,
+            "avg_historical_delay_days": 60.0,
+        }
+        heavy_bundle = {
+            "cost_anomaly": {
+                "cost_anomaly_flag": True,
+                "cost_anomaly_score": 1.0,
+                "is_sor_inflated": True,
+                "sor_deviation_pct": 200.0,
+                "has_progress_divergence": True,
+                "expenditure_to_progress_ratio": 10.0,
+                "cost_variance_zscore": 12.0,
+            },
+            "delay_prediction": {
+                "predicted_delay_days": 90.0,
+                "delay_probability": 0.99,
+                "risk_level": "CRITICAL",
+                "is_stagnant": True,
+            },
+            "duplicate_detection": {
+                "duplicate_found": True,
+                "alert_level": "CRITICAL_DUPLICATE_WARNING",
+                "highest_similarity": 0.98,
+                "closest_distance_meters": 50.0,
+                "matches": [{"project_code": "D-1", "distance_meters": 50.0, "text_similarity_score": 0.98}],
+            },
+            "payment_anomaly": {
+                "payment_anomaly_flag": True,
+                "payment_anomaly_score": 1.0,
+                "milestone_skipping_flag": True,
+                "over_disbursed_flag": True,
+                "triggered_rules": ["MILESTONE_SKIPPING_PAYMENT", "OVER_DISBURSEMENT"],
+            },
+        }
+        res = self.scorer.score(heavy_proj, heavy_bundle)
+        self.assertEqual(res.risk_score, 100.0)
+        self.assertAlmostEqual(sum(res.dimension_points.values()), 100.0, places=2)
+        # Cost (weight 0.30) must remain >= governance (capped at 20 pts)
+        self.assertGreater(res.dimension_points["cost"], res.dimension_points["governance"])
+
+    def test_explicit_zero_sanction_expenditure_flagged_even_in_progress(self) -> None:
+        proj = {
+            "project_code": "MPLADS-ZERO-SANC-01",
+            "title": "Solar Pump Installation",
+            "description": "Solar water pump installation",
+            "category": "DRINKING_WATER",
+            "status": "IN_PROGRESS",
+            "estimated_cost": 1500000.0,
+            "sanctioned_cost": 0.0,
+            "actual_expenditure": 500000.0,
+            "physical_progress_pct": 10.0,
+            "latitude": 25.3176,
+            "longitude": 82.9739,
+        }
+        bundle = self.detection.analyze_project(proj)
+        res = self.scorer.score(proj, bundle)
+        hit_codes = {h["rule_code"] for h in res.governance_hits}
+        self.assertIn("UNSANCTIONED_EXPENDITURE", hit_codes)
+        self.assertIn(res.risk_level, {"HIGH", "CRITICAL"})
+
 
 if __name__ == "__main__":
     unittest.main()

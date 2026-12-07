@@ -72,6 +72,30 @@ class TestRemedialActionGenerator(unittest.TestCase):
         self.assertEqual(len(plan.remedial_actions), 1)
         self.assertEqual(plan.remedial_actions[0]["action_code"], "ROUTINE_MONITORING")
 
+    def test_stalled_and_low_efficiency_governance_hits_generate_actions(self) -> None:
+        stalled_proj = {
+            "project_code": "MPLADS-STALL-GOV-01",
+            "title": "Rural Link Road",
+            "description": "Concrete road paving",
+            "category": "ROADS_BRIDGES",
+            "status": "STALLED",
+            "agency_code": "AG-SLOW",
+            "efficiency_rating": 2.5,
+            "avg_historical_delay_days": 45.0,
+            "estimated_cost": 4000000.0,
+            "sanctioned_cost": 4000000.0,
+            "actual_expenditure": 1000000.0,
+            "physical_progress_pct": 30.0,
+            "latitude": 25.31,
+            "longitude": 82.97,
+        }
+        empty_bundle = {"cost_anomaly": {}, "delay_prediction": {}, "duplicate_detection": {}, "payment_anomaly": {}}
+        score_res = self.scorer.score(stalled_proj, empty_bundle)
+        plan = self.generator.generate(stalled_proj, empty_bundle, score_res)
+        codes = {a["action_code"] for a in plan.remedial_actions}
+        self.assertIn("RESOLVE_STALLED_WORK_BOTTLENECKS", codes)
+        self.assertIn("INCREASE_AGENCY_SUPERVISION", codes)
+
 
 if __name__ == "__main__":
     unittest.main()
