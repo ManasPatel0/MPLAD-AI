@@ -104,7 +104,25 @@ Supports both project summary payloads and granular payment tranche logs (suppor
 
 ---
 
-## 6. Actual Directory Layout (`ml_engine/`)
+## 6. Hybrid Risk Engine, XAI & Continuous Feedback Loop (`ml_engine/risk_engine/`)
+
+### 6.1 Composite Scoring & Four-Tier Stratification (`scoring.py`)
+- **Weighted ML Base Score**: Aggregates normalized `[0, 1]` signals across Cost (`0.30`), Delay (`0.25`), Duplicate (`0.25`), and Payment (`0.20`), plus bounded deterministic governance rules (`UNSANCTIONED_EXPENDITURE`, `MISSING_AGENCY_IN_EXECUTION`, `GEO_BOUNDARY_OUTLIER`, `STALLED_WORK_STATUS`, `LOW_EFFICIENCY_AGENCY`).
+- **Non-Dilution Escalation Floors**: Prevents severe single-domain triggers (such as `CRITICAL_DUPLICATE_WARNING`, stagnant progress + expenditure divergence, `>=100%` SOR inflation, or `MILESTONE_SKIPPING_PAYMENT`) from being diluted by zeros in unrelated modules. Proportional scaling preserves factor ordering when uncapped sums exceed `100.0`.
+- **Official Risk Tiers**:
+  - `0.00 – 30.00` $\rightarrow$ `LOW` (Green, Routine monitoring)
+  - `30.01 – 60.00` $\rightarrow$ `MEDIUM` (Yellow, Periodic review)
+  - `60.01 – 80.00` $\rightarrow$ `HIGH` (Orange, Nodal officer inspection recommended)
+  - `80.01 – 100.00` $\rightarrow$ `CRITICAL` (Red, Immediate audit flag)
+
+### 6.2 Explainable AI, Remedial Generator & Feedback Loop
+- **Design Principle 7 (`explainer.py`)**: Uses neutral audit-review terminology enforced by `FORBIDDEN_ACCUSATORY_PATTERN` / `sanitize_advisory_text()`, outputting `anomaly_summary`, `xai_explanation`, metric-backed `evidence_items`, and `factor_breakdown` JSONB (relative weights summing to `100.0%`).
+- **Remedial Action Checklist (`remedial.py`)**: Maps active detection & governance triggers to role-assigned priority steps (`IMMEDIATE`, `HIGH`, `MEDIUM`, `ROUTINE`) across field geotag inspections, convergent scheme checks (PMGSY, JJM, SBM, etc.), BoQ/SOR audits, and tranche holds.
+- **Continuous Feedback Loop (`feedback.py`)**: Logs `CONFIRMED_ANOMALY`, `FALSE_POSITIVE`, and `RESOLVED` verdicts in an append-only JSONL ledger, computes domain precision/FP rates, applies idempotent watermarked calibration (`last_calibrated_feedback_count`) within safe guardrails, and invokes `train_and_save_models()` + service cache refresh on retraining.
+
+---
+
+## 7. Actual Directory Layout (`ml_engine/`)
 
 ```text
 ml_engine/
@@ -144,7 +162,7 @@ ml_engine/
 │   ├── cost_model.joblib
 │   ├── delay_model.joblib
 │   └── duplicate_index.joblib
-└── tests/                                # 46 unit & integration tests across M2, M3 & M4
+└── tests/                                # 54 unit & integration tests across M2, M3 & M4
     ├── test_cleaning.py
     ├── test_reconciliation.py
     ├── test_features.py
@@ -164,7 +182,7 @@ ml_engine/
 
 ---
 
-## 7. Modular Inference & Risk Engine Interfaces
+## 8. Modular Inference & Risk Engine Interfaces
 
 FastAPI routers (Member 1) and the Risk Engine (Member 4) can call either `DetectionService` or module-level helpers (auto-training if `.joblib` artifacts are absent):
 
@@ -174,7 +192,7 @@ FastAPI routers (Member 1) and the Risk Engine (Member 4) can call either `Detec
 - `detect_payment_anomaly(project, payments=None)` $\rightarrow$ `PaymentAnomalyResult` dict
 - `analyze_project(project, payments=None)` $\rightarrow$ Unified bundle containing all 4 detection dicts, `summary_flags` (mapped to `AIRiskAssessment` columns), and `ai_precheck` (for `POST /api/v1/projects`).
 
-### 7.1 Hybrid Risk Engine & XAI Service (`ml_engine/risk_engine/service.py`)
+### 8.1 Hybrid Risk Engine & XAI Service (`ml_engine/risk_engine/service.py`)
 Member 1's FastAPI gateway can invoke `RiskEngineService` or module-level helpers:
 - `assess_project_risk(project, payments=None)` $\rightarrow$ Full 0–100 score, `LOW`/`MEDIUM`/`HIGH`/`CRITICAL` tier metadata, Design Principle 7 XAI narrative & `factor_breakdown`, prioritized `remedial_actions`, and `ai_risk_assessment_record` mapped 1:1 to `AIRiskAssessment` columns.
 - `assess_projects_batch(df, payments_df=None)` $\rightarrow$ Vectorized batch risk assessment across project DataFrames.

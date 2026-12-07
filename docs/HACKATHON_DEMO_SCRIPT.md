@@ -128,6 +128,7 @@ flowchart LR
 - [x] Full RESTful API with JWT authentication and Role-Based Access Control (`/auth`, `/projects`, `/analytics`, `/health`).
 - [x] Member 2 preprocessing & feature engineering pipeline (`ml_engine/preprocessing/`) with 2,004-row benchmark Parquet dataset.
 - [x] Member 3 ML detection modules (`ml_engine/detection/`: Cost Anomaly, Delay Predictor, Duplicate NLP+Geo Detector, Payment Pattern Detector) and `DetectionService` inference API.
-- [x] Automated test suites: 28 backend unit/integration tests + 25 ML preprocessing/detection/inference tests passing.
+- [x] Member 4 Hybrid 0–100 Risk Engine, Design Principle 7 XAI diagnostics, remedial action generator, and reviewer feedback calibration loop (`ml_engine/risk_engine/`).
+- [x] Automated test suites: 34 backend unit/integration tests + 54 ML preprocessing/detection/risk-engine tests passing.
 - [x] Continuous Integration (`.github/workflows/ci.yml`) pipeline configured.
 - [x] Interactive Executive Frontend Dashboard connected to live gateway endpoints.
