@@ -159,11 +159,16 @@ class DetectionService:
         }
 
 
-@lru_cache(maxsize=1)
-def get_detection_service(models_dir: Optional[str] = None) -> DetectionService:
+@lru_cache(maxsize=4)
+def get_detection_service(models_dir: Optional[str | Path] = None) -> DetectionService:
     """Cached singleton DetectionService for FastAPI dependency injection."""
     resolved = Path(models_dir) if models_dir else None
     return DetectionService(models_dir=resolved, auto_train_if_missing=True)
+
+
+def clear_detection_service_cache() -> None:
+    """Clear the cached DetectionService instances (useful for testing or model reloads)."""
+    get_detection_service.cache_clear()
 
 
 def detect_cost_anomaly(project: Mapping[str, Any]) -> Dict[str, Any]:

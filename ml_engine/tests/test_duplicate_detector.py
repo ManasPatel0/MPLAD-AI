@@ -67,6 +67,28 @@ class TestDuplicateDetector(unittest.TestCase):
         res_dist = self.detector.detect_one(distant)
         self.assertFalse(res_dist.duplicate_found)
 
+    def test_nan_ids_invalid_radius_and_stopword_corpus(self) -> None:
+        import numpy as np
+
+        tiny_df = pd.DataFrame(
+            [
+                {
+                    "id": np.nan,
+                    "project_code": "STOP-1",
+                    "title": "the and of",
+                    "description": "in on at",
+                    "latitude": 25.3176,
+                    "longitude": 82.9739,
+                }
+            ]
+        )
+        tiny_detector = DuplicateDetector().fit(tiny_df)
+        res_neg = tiny_detector.detect_one({"title": "test", "latitude": 25.3176, "longitude": 82.9739}, radius_meters=-10)
+        self.assertFalse(res_neg.duplicate_found)
+
+        res_bad_coord = self.detector.detect_one({"title": "Solar Street Light", "latitude": "invalid", "longitude": 82.97})
+        self.assertFalse(res_bad_coord.duplicate_found)
+
 
 if __name__ == "__main__":
     unittest.main()

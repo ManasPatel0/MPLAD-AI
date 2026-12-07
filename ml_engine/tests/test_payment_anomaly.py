@@ -80,6 +80,31 @@ class TestPaymentAnomalyDetector(unittest.TestCase):
         self.assertEqual(res.payment_anomaly_score, 0.0)
         self.assertEqual(res.triggered_rules, [])
 
+    def test_indian_date_format_and_completed_default_progress(self) -> None:
+        completed = {
+            "project_code": "MPLADS-PAY-005",
+            "sanctioned_cost": 4000000.0,
+            "actual_expenditure": 4000000.0,
+            "status": "COMPLETED",
+            "vendor_verified": True,
+        }
+        res_comp = self.detector.detect_one(completed)
+        self.assertFalse(res_comp.milestone_skipping_flag)
+        self.assertFalse(res_comp.payment_anomaly_flag)
+
+        march_ddmmyyyy = {
+            "project_code": "MPLADS-PAY-006",
+            "sanctioned_cost": 4000000.0,
+            "physical_progress_pct": 60.0,
+            "vendor_verified": True,
+        }
+        payments = [
+            {"payment_date": "10/11/2024", "amount": 500000.0, "vendor_verified": True},
+            {"payment_date": "27/03/2025", "amount": 3000000.0, "vendor_verified": True},
+        ]
+        res_march = self.detector.detect_one(march_ddmmyyyy, payments=payments)
+        self.assertTrue(res_march.march_rush_flag)
+
 
 if __name__ == "__main__":
     unittest.main()

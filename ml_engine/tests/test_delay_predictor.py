@@ -50,6 +50,19 @@ class TestDelayPredictor(unittest.TestCase):
         self.assertIn("factor", res.top_contributing_factors[0])
         self.assertIn("impact", res.top_contributing_factors[0])
 
+    def test_dynamic_time_elapsed_ratio_stagnant_check(self) -> None:
+        overdue_active = {
+            "category": "PUBLIC_HEALTH",
+            "estimated_cost": 4500000.0,
+            "sanction_date": "2023-01-01",
+            "target_completion_date": "2024-01-01",
+            "status": "IN_PROGRESS",
+            "physical_progress_pct": 10.0,
+        }
+        res = self.predictor.predict_one(overdue_active)
+        self.assertGreater(res.time_elapsed_ratio, 0.70)
+        self.assertTrue(res.is_stagnant)
+
 
 if __name__ == "__main__":
     unittest.main()

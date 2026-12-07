@@ -48,6 +48,21 @@ class TestCostAnomalyDetector(unittest.TestCase):
         self.assertFalse(res.has_progress_divergence)
         self.assertLess(res.cost_anomaly_score, 0.4)
 
+    def test_completed_omitted_progress_and_decimal_inputs(self) -> None:
+        from decimal import Decimal
+
+        payload = {
+            "project_code": "MPLADS-DEC-COMP-01",
+            "category": "DRINKING_WATER",
+            "estimated_cost": Decimal("2500000.00"),
+            "sanctioned_cost": Decimal("2500000.00"),
+            "actual_expenditure": Decimal("2500000.00"),
+            "status": "COMPLETED",
+        }
+        res = self.detector.predict_one(payload)
+        self.assertFalse(res.cost_anomaly_flag)
+        self.assertFalse(res.has_progress_divergence)
+
 
 if __name__ == "__main__":
     unittest.main()

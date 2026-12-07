@@ -76,6 +76,16 @@ def _series_or_default(df: pd.DataFrame, col: str, default: Any) -> pd.Series:
     return pd.Series(default, index=df.index)
 
 
+def _effective_progress_series(df: pd.DataFrame) -> pd.Series:
+    """Resolve physical_progress_pct, defaulting COMPLETED projects with omitted progress to 100%."""
+    status_s = _series_or_default(df, "status", "").fillna("").astype(str).str.strip().str.upper()
+    if "physical_progress_pct" in df.columns:
+        raw_prog = pd.to_numeric(df["physical_progress_pct"], errors="coerce")
+        fallback = pd.Series(np.where(status_s == "COMPLETED", 100.0, 0.0), index=df.index)
+        return raw_prog.fillna(fallback).clip(0.0, 100.0)
+    return pd.Series(np.where(status_s == "COMPLETED", 100.0, 0.0), index=df.index)
+
+
 def _safe_float(value: Any, default: float = 0.0) -> float:
     try:
         if value is None or (isinstance(value, float) and np.isnan(value)):
@@ -190,10 +200,13 @@ class CostAnomalyDetector:
     def _build_feature_matrix(self, df: pd.DataFrame) -> pd.DataFrame:
         out = pd.DataFrame(index=df.index)
 
-        est_cost = pd.to_numeric(_series_or_default(df, "estimated_cost", 0.0), errors="coerce").fillna(0.0).clip(lower=1.0)
-        sanc_cost = pd.to_numeric(_series_or_default(df, "sanctioned_cost", est_cost), errors="coerce").fillna(est_cost)
+        raw_est = pd.to_numeric(_series_or_default(df, "estimated_cost", 0.0), errors="coerce").fillna(0.0)
+        raw_sanc = pd.to_numeric(_series_or_default(df, "sanctioned_cost", raw_est), errors="coerce").fillna(raw_est)
+        est_cost = np.where((raw_est <= 0) & (raw_sanc > 0), raw_sanc, raw_est)
+        est_cost = pd.Series(est_cost, index=df.index).clip(lower=1.0)
+        sanc_cost = pd.Series(np.where(raw_sanc > 0, raw_sanc, est_cost), index=df.index)
         expenditure = pd.to_numeric(_series_or_default(df, "actual_expenditure", 0.0), errors="coerce").fillna(0.0)
-        progress = pd.to_numeric(_series_or_default(df, "physical_progress_pct", 0.0), errors="coerce").fillna(0.0).clip(0.0, 100.0)
+        progress = _effective_progress_series(df)
         planned_days = pd.to_numeric(_series_or_default(df, "target_duration_days", 270), errors="coerce").fillna(270).clip(lower=1.0)
 
         cats = df.get("category", pd.Series("OTHER", index=df.index)).fillna("OTHER").astype(str).str.upper()
@@ -224,16 +237,17 @@ class CostAnomalyDetector:
 
         out["sor_deviation_ratio"] = est_cost / np.maximum(1.0, benchmarks)
 
-        if "expenditure_to_progress_ratio" in df.columns:
+        if "expenditure_to_progress_ratio" in df.columns and df["expenditure_to_progress_ratio"].notna().all():
             out["expenditure_to_progress_ratio"] = pd.to_numeric(
                 df["expenditure_to_progress_ratio"], errors="coerce"
             ).fillna(0.0)
         else:
             exp_pct = np.where(sanc_cost > 0, (expenditure / sanc_cost) * 100.0, 0.0)
+            zero_prog_ratio = np.where(exp_pct >= 5.0, np.clip(exp_pct / 2.0, 1.0, 15.0), 0.0)
             out["expenditure_to_progress_ratio"] = np.where(
                 progress > 0,
                 exp_pct / progress,
-                np.where(expenditure > 0, 99.0, 0.0),
+                zero_prog_ratio,
             )
 
         if "category_encoded" in df.columns:
@@ -263,10 +277,12 @@ class CostAnomalyDetector:
         features = self._build_feature_matrix(df)
         iso_scores = self.pipeline_.decision_function(features[COST_FEATURE_COLUMNS])
 
-        est_costs = pd.to_numeric(_series_or_default(df, "estimated_cost", 0.0), errors="coerce").fillna(0.0)
-        sanc_costs = pd.to_numeric(_series_or_default(df, "sanctioned_cost", est_costs), errors="coerce").fillna(est_costs)
+        raw_est_costs = pd.to_numeric(_series_or_default(df, "estimated_cost", 0.0), errors="coerce").fillna(0.0)
+        raw_sanc_costs = pd.to_numeric(_series_or_default(df, "sanctioned_cost", raw_est_costs), errors="coerce").fillna(raw_est_costs)
+        est_costs = pd.Series(np.where((raw_est_costs <= 0) & (raw_sanc_costs > 0), raw_sanc_costs, raw_est_costs), index=df.index)
+        sanc_costs = raw_sanc_costs
         expenditures = pd.to_numeric(_series_or_default(df, "actual_expenditure", 0.0), errors="coerce").fillna(0.0)
-        progresses = pd.to_numeric(_series_or_default(df, "physical_progress_pct", 0.0), errors="coerce").fillna(0.0).clip(0.0, 100.0)
+        progresses = _effective_progress_series(df)
         cats = df.get("category", pd.Series("OTHER", index=df.index)).fillna("OTHER").astype(str).str.upper()
         dists = (
             df["district_name"].fillna("").astype(str)

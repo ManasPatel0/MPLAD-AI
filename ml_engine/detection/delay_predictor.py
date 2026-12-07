@@ -76,6 +76,15 @@ def _series_or_default(df: pd.DataFrame, col: str, default: Any) -> pd.Series:
     return pd.Series(default, index=df.index)
 
 
+def _parse_mixed_dates(series: pd.Series) -> pd.Series:
+    if pd.api.types.is_datetime64_any_dtype(series):
+        return series
+    iso_mask = series.astype(str).str.strip().str.match(r"^\d{4}[-/]")
+    iso_parsed = pd.to_datetime(series.where(iso_mask), errors="coerce", format="mixed", dayfirst=False)
+    dayfirst_parsed = pd.to_datetime(series.where(~iso_mask), errors="coerce", format="mixed", dayfirst=True)
+    return iso_parsed.combine_first(dayfirst_parsed)
+
+
 def _compute_monsoon_overlap(sanc_ts: pd.Timestamp, target_ts: pd.Timestamp) -> int:
     if pd.isna(sanc_ts) or pd.isna(target_ts) or target_ts < sanc_ts:
         return 0
@@ -126,12 +135,12 @@ class DelayPredictor:
         else:
             out["estimated_cost_log"] = np.log10(est_cost)
 
-        rec_date = pd.to_datetime(_series_or_default(df, "recommendation_date", pd.NaT), errors="coerce")
-        sanc_date = pd.to_datetime(_series_or_default(df, "sanction_date", pd.NaT), errors="coerce").fillna(rec_date)
-        target_date = pd.to_datetime(_series_or_default(df, "target_completion_date", pd.NaT), errors="coerce")
+        rec_date = _parse_mixed_dates(_series_or_default(df, "recommendation_date", pd.NaT))
+        sanc_date = _parse_mixed_dates(_series_or_default(df, "sanction_date", pd.NaT)).fillna(rec_date)
+        target_date = _parse_mixed_dates(_series_or_default(df, "target_completion_date", pd.NaT))
 
         if "target_duration_days" in df.columns:
-            out["target_duration_days"] = pd.to_numeric(df["target_duration_days"], errors="coerce").fillna(270.0)
+            out["target_duration_days"] = pd.to_numeric(df["target_duration_days"], errors="coerce").fillna(270.0).clip(lower=1.0)
         else:
             planned = (target_date - sanc_date).dt.days
             out["target_duration_days"] = pd.to_numeric(planned, errors="coerce").fillna(270.0).clip(lower=1.0)
@@ -323,9 +332,30 @@ class DelayPredictor:
         pred_days = self.regressor_.predict(X)
         pred_probs = self.classifier_.predict_proba(X)[:, 1]
 
-        elapsed_series = pd.to_numeric(_series_or_default(df, "time_elapsed_ratio", 0.0), errors="coerce").fillna(0.0)
-        progress_series = pd.to_numeric(_series_or_default(df, "physical_progress_pct", 0.0), errors="coerce").fillna(0.0).clip(0.0, 100.0)
         status_series = _series_or_default(df, "status", "IN_PROGRESS").fillna("IN_PROGRESS").astype(str).str.upper()
+
+        if "physical_progress_pct" in df.columns:
+            raw_prog = pd.to_numeric(df["physical_progress_pct"], errors="coerce")
+            prog_fallback = pd.Series(np.where(status_series == "COMPLETED", 100.0, 0.0), index=df.index)
+            progress_series = raw_prog.fillna(prog_fallback).clip(0.0, 100.0)
+        else:
+            progress_series = pd.Series(np.where(status_series == "COMPLETED", 100.0, 0.0), index=df.index)
+
+        if "time_elapsed_ratio" in df.columns and df["time_elapsed_ratio"].notna().all():
+            elapsed_series = pd.to_numeric(df["time_elapsed_ratio"], errors="coerce").fillna(0.0).clip(lower=0.0)
+        else:
+            rec_dt = _parse_mixed_dates(_series_or_default(df, "recommendation_date", pd.NaT))
+            sanc_dt = _parse_mixed_dates(_series_or_default(df, "sanction_date", pd.NaT)).fillna(rec_dt)
+            target_dt = _parse_mixed_dates(_series_or_default(df, "target_completion_date", pd.NaT))
+            ref_dt = pd.Timestamp.today().normalize()
+            planned_days = (target_dt - sanc_dt).dt.days.clip(lower=1)
+            elapsed_days = (ref_dt - sanc_dt).dt.days.clip(lower=0)
+            computed_elapsed = (elapsed_days / planned_days).fillna(0.0).clip(lower=0.0)
+            if "time_elapsed_ratio" in df.columns:
+                raw_elapsed = pd.to_numeric(df["time_elapsed_ratio"], errors="coerce")
+                elapsed_series = raw_elapsed.fillna(computed_elapsed).clip(lower=0.0)
+            else:
+                elapsed_series = computed_elapsed
 
         results: List[DelayPredictionResult] = []
         for idx in range(len(df)):

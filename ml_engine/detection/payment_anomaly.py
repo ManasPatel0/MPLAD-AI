@@ -45,6 +45,16 @@ def _to_float(value: Any, default: float = 0.0) -> float:
         return default
 
 
+def _parse_mixed_dates(series: pd.Series) -> pd.Series:
+    """Parse both ISO (YYYY-MM-DD) and Indian day-first (DD/MM/YYYY) dates accurately."""
+    if pd.api.types.is_datetime64_any_dtype(series):
+        return series
+    iso_mask = series.astype(str).str.strip().str.match(r"^\d{4}[-/]")
+    iso_parsed = pd.to_datetime(series.where(iso_mask), errors="coerce", format="mixed", dayfirst=False)
+    dayfirst_parsed = pd.to_datetime(series.where(~iso_mask), errors="coerce", format="mixed", dayfirst=True)
+    return iso_parsed.combine_first(dayfirst_parsed)
+
+
 def _to_bool(value: Any, default: bool = False) -> bool:
     if value is None or (isinstance(value, float) and np.isnan(value)):
         return default
@@ -83,6 +93,7 @@ class PaymentAnomalyDetector:
         if not payments:
             return {
                 "march_share": 0.0,
+                "march_vs_sanctioned": 0.0,
                 "march_amount": 0.0,
                 "max_window_tranches": 0,
                 "has_unverified_tranche": False,
@@ -96,7 +107,7 @@ class PaymentAnomalyDetector:
         march_amt = 0.0
         max_window_tranches = len(p_df)
         if "payment_date" in p_df.columns:
-            p_df["payment_date"] = pd.to_datetime(p_df["payment_date"], errors="coerce")
+            p_df["payment_date"] = _parse_mixed_dates(p_df["payment_date"])
             valid_dates = p_df.dropna(subset=["payment_date"]).sort_values("payment_date")
             if not valid_dates.empty:
                 march_amt = float(valid_dates.loc[valid_dates["payment_date"].dt.month == 3, "amount"].sum())
@@ -139,8 +150,21 @@ class PaymentAnomalyDetector:
         if sanc_cost <= 0:
             sanc_cost = est_cost
 
-        actual_exp = _to_float(record.get("actual_expenditure"), 0.0)
-        progress = float(np.clip(_to_float(record.get("physical_progress_pct"), 0.0), 0.0, 100.0))
+        # 1. Granular tranche inspection (if provided)
+        tranche_stats = self._analyze_tranche_logs(payments or [], sanc_cost)
+
+        raw_exp = record.get("actual_expenditure")
+        if raw_exp is None or (isinstance(raw_exp, float) and np.isnan(raw_exp)):
+            actual_exp = tranche_stats["total_amount"] if payments else 0.0
+        else:
+            actual_exp = _to_float(raw_exp, 0.0)
+
+        status_str = str(record.get("status") or "").strip().upper()
+        raw_prog = record.get("physical_progress_pct")
+        if raw_prog is None or (isinstance(raw_prog, float) and np.isnan(raw_prog)):
+            progress = 100.0 if status_str == "COMPLETED" else 0.0
+        else:
+            progress = float(np.clip(_to_float(raw_prog, 0.0), 0.0, 100.0))
 
         exp_pct = _to_float(record.get("expenditure_pct"), -1.0)
         if exp_pct < 0:
@@ -154,8 +178,6 @@ class PaymentAnomalyDetector:
             or (vendor_verified is None and eff_rating < self.low_rating_threshold)
         )
 
-        # 1. Granular tranche inspection (if provided)
-        tranche_stats = self._analyze_tranche_logs(payments or [], sanc_cost)
         if payments:
             is_unverified_vendor = is_unverified_vendor or tranche_stats["has_unverified_tranche"]
 
@@ -172,7 +194,7 @@ class PaymentAnomalyDetector:
         elif march_share_meta >= self.march_share_threshold:
             march_rush_flag = True
         elif record.get("last_payment_date") is not None and not pd.isna(record.get("last_payment_date")):
-            last_dt = pd.to_datetime(record.get("last_payment_date"), errors="coerce")
+            last_dt = _parse_mixed_dates(pd.Series([record.get("last_payment_date")])).iloc[0]
             if pd.notna(last_dt) and last_dt.month == 3 and exp_pct >= 40.0:
                 march_rush_flag = True
 

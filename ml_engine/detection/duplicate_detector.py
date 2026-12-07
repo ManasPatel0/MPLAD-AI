@@ -65,10 +65,14 @@ class DuplicateDetectionResult:
         return asdict(self)
 
 
+def _clean_str(value: Any) -> str:
+    if value is None or (isinstance(value, float) and np.isnan(value)) or pd.isna(value):
+        return ""
+    return str(value).strip()
+
+
 def _compose_text(title: Any, description: Any) -> str:
-    t = "" if title is None or (isinstance(title, float) and np.isnan(title)) else str(title).strip()
-    d = "" if description is None or (isinstance(description, float) and np.isnan(description)) else str(description).strip()
-    return f"{t} {d}".strip()
+    return f"{_clean_str(title)} {_clean_str(description)}".strip()
 
 
 class DuplicateDetector:
@@ -113,13 +117,23 @@ class DuplicateDetector:
             )
         ]
 
-        self.vectorizer_ = TfidfVectorizer(
-            ngram_range=(1, 3),
-            stop_words="english",
-            min_df=1,
-            sublinear_tf=True,
-        )
-        self.tfidf_matrix_ = self.vectorizer_.fit_transform(texts)
+        try:
+            self.vectorizer_ = TfidfVectorizer(
+                ngram_range=(1, 3),
+                stop_words="english",
+                min_df=1,
+                sublinear_tf=True,
+            )
+            self.tfidf_matrix_ = self.vectorizer_.fit_transform(texts)
+        except ValueError:
+            # Fallback if corpus only contains English stop words
+            self.vectorizer_ = TfidfVectorizer(
+                ngram_range=(1, 3),
+                stop_words=None,
+                min_df=1,
+                sublinear_tf=True,
+            )
+            self.tfidf_matrix_ = self.vectorizer_.fit_transform(texts)
 
         coords_rad = np.deg2rad(work[["latitude", "longitude"]].to_numpy(dtype=float))
         self.ball_tree_ = BallTree(coords_rad, metric="haversine")
@@ -153,9 +167,27 @@ class DuplicateDetector:
                 matches=[],
             )
 
-        lat_f = float(lat)
-        lon_f = float(lon)
+        try:
+            lat_f = float(lat)
+            lon_f = float(lon)
+        except (TypeError, ValueError):
+            return DuplicateDetectionResult(
+                duplicate_found=False,
+                alert_level="NONE",
+                highest_similarity=0.0,
+                closest_distance_meters=None,
+                matches=[],
+            )
+
         radius = float(radius_meters if radius_meters is not None else self.default_radius_meters)
+        if radius <= 0.0:
+            return DuplicateDetectionResult(
+                duplicate_found=False,
+                alert_level="NONE",
+                highest_similarity=0.0,
+                closest_distance_meters=None,
+                matches=[],
+            )
         sim_floor = float(min_similarity if min_similarity is not None else self.moderate_similarity_threshold)
 
         query_rad = np.deg2rad([[lat_f, lon_f]])
@@ -189,16 +221,16 @@ class DuplicateDetector:
         candidate_vecs = self.tfidf_matrix_[idxs]
         sims = cosine_similarity(query_vec, candidate_vecs)[0]
 
-        query_code = str(record.get("project_code") or "").strip().upper()
-        query_id = str(record.get("id") or record.get("project_id") or "").strip()
+        query_code = _clean_str(record.get("project_code")).upper()
+        query_id = _clean_str(record.get("id")) or _clean_str(record.get("project_id"))
 
         matches: List[DuplicateMatch] = []
         alert_level = "NONE"
 
         for cat_idx, dist_m, sim_score in zip(idxs, dists_m, sims):
             row = self.catalog_.iloc[int(cat_idx)]
-            row_code = str(row.get("project_code") or "").strip().upper()
-            row_id = str(row.get("id") or row.get("project_id") or row_code).strip()
+            row_code = _clean_str(row.get("project_code")).upper()
+            row_id = _clean_str(row.get("id")) or _clean_str(row.get("project_id")) or row_code
 
             # Exclude self-match when checking an already-indexed record
             if query_code and row_code == query_code:

@@ -87,6 +87,15 @@ class TestDataCleaningPipeline(unittest.TestCase):
             cleaned.loc[1, "target_completion_date"],
             cleaned.loc[1, "recommendation_date"],
         )
+        # Verify ISO YYYY-MM-DD is not swapped by dayfirst=True (e.g. 2024-08-01 stays Aug 1, not Jan 8)
+        iso_test = pd.DataFrame(
+            [{"project_code": "ISO-1", "recommendation_date": "2024-08-01", "target_completion_date": "15/12/2024"}]
+        )
+        iso_cleaned, _ = self.cleaner.clean(iso_test)
+        self.assertEqual(iso_cleaned.loc[0, "recommendation_date"].month, 8)
+        self.assertEqual(iso_cleaned.loc[0, "recommendation_date"].day, 1)
+        self.assertEqual(iso_cleaned.loc[0, "target_completion_date"].month, 12)
+        self.assertEqual(iso_cleaned.loc[0, "target_completion_date"].day, 15)
 
 
 if __name__ == "__main__":

@@ -54,9 +54,12 @@ class GeoDemographicNormalizer:
 
         out = df.copy()
 
+        def _col(name: str, default: Any = None) -> pd.Series:
+            return out[name] if name in out.columns else pd.Series(default, index=out.index)
+
         # 1. Geospatial bounding validation
-        lat = pd.to_numeric(out.get("latitude"), errors="coerce")
-        lon = pd.to_numeric(out.get("longitude"), errors="coerce")
+        lat = pd.to_numeric(_col("latitude", np.nan), errors="coerce")
+        lon = pd.to_numeric(_col("longitude", np.nan), errors="coerce")
         in_india = lat.between(*INDIA_LAT_BOUNDS) & lon.between(*INDIA_LON_BOUNDS)
         out["geo_within_india"] = in_india.fillna(False)
 
@@ -79,10 +82,9 @@ class GeoDemographicNormalizer:
         out["is_priority_quota"] = ((out["is_sc_mandate"] == 1) | (out["is_st_mandate"] == 1)).astype(int)
 
         # 3. Monsoon Seasonality Flags (June to September)
-        sanc_date = pd.to_datetime(out.get("sanction_date"), errors="coerce").fillna(
-            pd.to_datetime(out.get("recommendation_date"), errors="coerce")
-        )
-        target_date = pd.to_datetime(out.get("target_completion_date"), errors="coerce")
+        rec_date = pd.to_datetime(_col("recommendation_date", pd.NaT), errors="coerce")
+        sanc_date = pd.to_datetime(_col("sanction_date", pd.NaT), errors="coerce").fillna(rec_date)
+        target_date = pd.to_datetime(_col("target_completion_date", pd.NaT), errors="coerce")
 
         out["monsoon_overlap_months"] = [
             count_monsoon_overlap_months(s, t) for s, t in zip(sanc_date, target_date)

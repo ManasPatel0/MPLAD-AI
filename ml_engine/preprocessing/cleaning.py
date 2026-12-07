@@ -108,9 +108,11 @@ def normalize_date_series(series: pd.Series) -> pd.Series:
     """Parse heterogeneous date strings into normalized pandas Timestamp (NaT on failure)."""
     if pd.api.types.is_datetime64_any_dtype(series):
         return series
-    # Try ISO first, then dayfirst for Indian DD/MM/YYYY and DD-MM-YYYY formats
-    parsed = pd.to_datetime(series, errors="coerce", format="mixed", dayfirst=True)
-    return parsed
+    # Parse ISO YYYY-MM-DD dates with dayfirst=False and Indian DD/MM/YYYY dates with dayfirst=True
+    iso_mask = series.astype(str).str.strip().str.match(r"^\d{4}[-/]")
+    iso_parsed = pd.to_datetime(series.where(iso_mask), errors="coerce", format="mixed", dayfirst=False)
+    dayfirst_parsed = pd.to_datetime(series.where(~iso_mask), errors="coerce", format="mixed", dayfirst=True)
+    return iso_parsed.combine_first(dayfirst_parsed)
 
 
 def sanitize_code(value: Any, prefix: str = "MPLADS-UNK", fallback_idx: int = 0) -> Tuple[str, bool]:
