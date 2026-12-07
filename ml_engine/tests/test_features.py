@@ -59,6 +59,26 @@ class TestFeatureEngineering(unittest.TestCase):
         self.assertGreater(float(out.loc[0, "expenditure_velocity"]), 0.0)
         self.assertEqual(float(out.loc[1, "delay_days"]), 31.0)
 
+    def test_mixed_iso_and_indian_dates(self) -> None:
+        fe = FeatureEngineer(reference_date=pd.Timestamp("2024-07-01"))
+        df = pd.DataFrame(
+            [
+                {
+                    "project_code": "P-MIX-1",
+                    "estimated_cost": 1000000.0,
+                    "sanctioned_cost": 1000000.0,
+                    "actual_expenditure": 200000.0,
+                    "physical_progress_pct": 20.0,
+                    "recommendation_date": "15/02/2024",  # DD/MM/YYYY
+                    "sanction_date": "2024-03-01",        # ISO YYYY-MM-DD (15 days later)
+                    "target_completion_date": "01/09/2024",
+                }
+            ]
+        )
+        out = fe.transform(df)
+        self.assertEqual(int(out.loc[0, "sanction_latency_days"]), 15)
+        self.assertEqual(int(out.loc[0, "target_duration_days"]), 184)
+
 
 if __name__ == "__main__":
     unittest.main()

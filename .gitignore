@@ -52,6 +52,9 @@ postgres_data/
 # Machine Learning Artifacts & Big Data
 ml_engine/data/raw/*
 !ml_engine/data/raw/.gitkeep
+ml_engine/data/feedback/*
+!ml_engine/data/feedback/.gitkeep
+ml_engine/saved_models/risk_calibration.json
 *.joblib
 *.pkl
 *.h5

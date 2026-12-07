@@ -55,7 +55,7 @@ export const App: React.FC = () => {
                 element={
                   <PlaceholderPage
                     title="MP Work Recommendation Portal"
-                    moduleRole="Member 2 (Frontend Lead)"
+                    moduleRole="Member 5 (Frontend Lead)"
                     phase="Phase 2 Sprint"
                     description="Allows Members of Parliament to submit developmental recommendations, select eligible categories under MPLADS guidelines, specify SC/ST mandate quotas, and receive instantaneous AI duplicate pre-check verification."
                     plannedFeatures={[
@@ -74,7 +74,7 @@ export const App: React.FC = () => {
                 element={
                   <PlaceholderPage
                     title="District Collector Scrutiny & Sanction Portal"
-                    moduleRole="Member 2 & Member 4"
+                    moduleRole="Member 4 (Risk & XAI) & Member 5 (Frontend)"
                     phase="Phase 2 Sprint"
                     description="Provides District Magistrates and Collectors with an intelligent review inbox of proposed works. Highlights AI anomaly scores, estimated delay probability, and SOR cost variances before issuing Administrative & Financial Sanction (AS & FS)."
                     plannedFeatures={[
@@ -93,7 +93,7 @@ export const App: React.FC = () => {
                 element={
                   <PlaceholderPage
                     title="Constituency GIS Map & Anti-Spoofing Viewer"
-                    moduleRole="Member 3 (Frontend & GIS Specialist)"
+                    moduleRole="Member 6 (Frontend & GIS Specialist)"
                     phase="Phase 2 Sprint"
                     description="Interactive geospatial map rendering developmental works color-coded by lifecycle state. Visualizes the 300m radial duplicate detection boundary and validates field inspection coordinates."
                     plannedFeatures={[
@@ -112,7 +112,7 @@ export const App: React.FC = () => {
                 element={
                   <PlaceholderPage
                     title="Fund Allocation & Statutory Quota Tracker"
-                    moduleRole="Member 4 & Member 5"
+                    moduleRole="Member 5 (Frontend Lead) & Member 1 (Backend)"
                     phase="Phase 3 Sprint"
                     description="Financial accounting engine monitoring the statutory ₹5.00 Crore annual entitlement per MP. Tracks tranche releases, ground utilization pacing, and enforces the mandatory 15% SC and 7.5% ST demographic allocations."
                     plannedFeatures={[
@@ -131,7 +131,7 @@ export const App: React.FC = () => {
                 element={
                   <PlaceholderPage
                     title="Public Citizen Transparency & Feedback Portal"
-                    moduleRole="Member 3 (GIS & Public Portal)"
+                    moduleRole="Member 6 (GIS & Public Portal)"
                     phase="Phase 4 Sprint"
                     description="Public-facing portal enabling citizens to search developmental projects by PIN code or Gram Panchayat, inspect verified before/after geotagged photos, and submit grievances or star ratings."
                     plannedFeatures={[

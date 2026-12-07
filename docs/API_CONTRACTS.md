@@ -21,6 +21,13 @@
 
 ## 2. Authentication Router (`/api/v1/auth`)
 
+### 2.0 Register User
+- **Method**: `POST`
+- **Path**: `/api/v1/auth/register`
+- **Access**: Public
+- **Request Body**: `email`, `password` (min 6 chars), `full_name`, `role` (`MOSPI_ADMIN`, `DISTRICT_COLLECTOR`, `MP`, `AUDITOR`, `IMPLEMENTING_AGENCY`, `CITIZEN`), optional `constituency_id`, `district_id`, `agency_id`.
+- **Response 201 Created**: Same `TokenResponse` structure as `/api/v1/auth/login`.
+
 ### 2.1 Login User
 - **Method**: `POST`
 - **Path**: `/api/v1/auth/login`
@@ -64,10 +71,12 @@
 - **Access**: All authenticated roles
 - **Query Parameters**:
   - `constituency_id` (UUID, optional)
-  - `status` (String, optional: `PROPOSED`, `SANCTIONED`, `IN_PROGRESS`, etc.)
+  - `district_id` (UUID, optional)
+  - `status` (String, optional: `PROPOSED`, `SCRUTINIZED`, `SANCTIONED`, `WORK_ORDERED`, `IN_PROGRESS`, `COMPLETED`, `REJECTED`, `STALLED`)
   - `category` (String, optional: `DRINKING_WATER`, `ROADS_BRIDGES`, etc.)
   - `priority_quota` (String, optional: `GENERAL`, `SC_MANDATE`, `ST_MANDATE`)
-  - `has_delay_risk` (Boolean, optional)
+  - `is_anomaly` (Boolean, optional)
+  - `has_delay_risk` (Boolean, optional: filters `delay_risk_score >= 50.00`)
   - `page` (Integer, default: 1)
   - `limit` (Integer, default: 20)
 - **Response 200 OK**:
@@ -80,7 +89,11 @@
       {
         "id": "7f8b3c10-82a1-4235-99d8-c0b9683935ec",
         "project_code": "MPLADS-VNS-2026-0042",
+        "constituency_id": "b3c94d12-1111-2222-3333-444455556666",
+        "district_id": "a1f87e44-5555-6666-7777-888899990000",
+        "agency_id": "c4d5e6f7-1111-2222-3333-444455556666",
         "title": "Solar Street Light Installation in Rohania Block",
+        "description": "Installation of 50 solar LED lights across Rohania Gram Panchayats.",
         "category": "COMMUNITY_INFRASTRUCTURE",
         "priority_quota": "SC_MANDATE",
         "estimated_cost": 2500000.00,
@@ -91,10 +104,10 @@
         "longitude": 82.9913,
         "location_address": "Rohania Block, Varanasi, UP",
         "recommendation_date": "2026-08-10",
+        "sanction_date": "2026-09-01",
         "target_completion_date": "2027-02-15",
         "delay_risk_score": 18.5,
-        "is_anomaly": false,
-        "progress_percentage": 50.0
+        "is_anomaly": false
       }
     ]
   }
@@ -164,7 +177,6 @@
     "to_status": "SANCTIONED",
     "sanctioned_cost": 4400000.00,
     "agency_id": "c4d5e6f7-1111-2222-3333-444455556666",
-    "sanction_reference_no": "DM/MPLADS/2026/AS-102",
     "remarks": "Administratively approved after technical scrutiny."
   }
   ```
@@ -286,6 +298,14 @@ Used internally by `POST /api/v1/projects` (`ai_precheck`) and `POST /api/v1/ai/
   - `duplicate_detection`: `duplicate_found`, `alert_level`, `highest_similarity`, `closest_distance_meters`, `matches`
   - `payment_anomaly`: `payment_anomaly_flag`, `payment_anomaly_score`, `march_rush_flag`, `milestone_skipping_flag`, `unverified_vendor_burst_flag`, `over_disbursed_flag`, `triggered_rules`
   - `summary_flags` & `ai_precheck`: flat flags mapped directly to `ai_risk_assessments` and `POST /api/v1/projects` responses.
+
+### 5.5 Hybrid Risk Assessment & Feedback Loop (`ml_engine.risk_engine`)
+Planned Wave 3 FastAPI routes (`/api/v1/ai/risk-assessment` and `/api/v1/ai/feedback`) backed by `ml_engine.risk_engine.service.RiskEngineService`:
+- `assess_project_risk(project, payments=None)` returns:
+  - `risk_score` (`0.00`–`100.00`), `risk_level` (`LOW` | `MEDIUM` | `HIGH` | `CRITICAL`), `tier_info` (badge color/hex/posture), `is_anomaly`
+  - `anomaly_summary`, `xai_explanation`, `evidence_items`, `factor_breakdown` (with 5-dimension relative weights summing to 100.0% and local feature attributions), `remedial_actions`, `recommended_action`
+  - `ai_risk_assessment_record`: 1:1 dict matching `ai_risk_assessments` table columns (`AIRiskAssessment`), and `project_updates` (`delay_risk_score`, `is_anomaly`).
+- `submit_reviewer_feedback(project_code, outcome, ...)` accepts `CONFIRMED_ANOMALY`, `FALSE_POSITIVE`, or `RESOLVED` and feeds `get_feedback_summary()` and `recalibrate_risk_engine()`.
 
 ---
 

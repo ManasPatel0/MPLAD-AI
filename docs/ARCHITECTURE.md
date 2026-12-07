@@ -27,11 +27,12 @@ flowchart TD
         AuditService["Immutable Audit Trail Service"]
     end
 
-    subgraph IntelligenceLayer["Machine Learning Layer (Pandas + Scikit-learn)"]
+    subgraph IntelligenceLayer["Machine Learning & Risk Layer (Pandas + Scikit-learn)"]
         DelayModel["Project Delay Regressor (Random Forest / GBDT)"]
         DuplicateEngine["Text (TF-IDF) + Spatial (Haversine) Duplicate Detector"]
         CostAnomaly["Schedule of Rates (SOR) Outlier Detector (Isolation Forest)"]
-        FundForecast["Lapse Risk & Utilization Pacing Model"]
+        PaymentAnomaly["Payment & Tranche Pattern Detector"]
+        RiskXAI["Hybrid 0-100 Risk Engine, XAI & Feedback Loop"]
     end
 
     subgraph StorageLayer["Data & Persistence Layer"]
@@ -70,15 +71,17 @@ flowchart TD
   - `MOSPI_ADMIN`: Global oversight, fund releases, national analytics.
   - `MP`: Project recommendation, constituency expenditure views.
   - `DISTRICT_COLLECTOR`: Administrative & financial sanction, agency allocation.
+  - `AUDITOR`: Risk audit triage, XAI evidence inspection, and feedback validation (`Confirmed Anomaly`, `False Positive`, `Resolved`).
   - `IMPLEMENTING_AGENCY`: Milestone updates, completion certificates.
   - `CITIZEN`: Read-only public transparency search, grievance reporting.
 - **Service-Oriented Structure**: Clear separation between route controllers, business logic services, database models, and ML inference wrappers.
 
-### 2.3 Machine Learning Layer (Pandas + Scikit-learn)
-- **Delay Risk Regressor**: Predicts probability of completion delay and estimated days of overrun using features including: work category, project scale (cost), implementing agency past performance rating, seasonal weather factors (e.g. monsoon months), and district administrative efficiency.
-- **Duplicate & Overlap Detector**: Evaluates text descriptions with TF-IDF Vectorizer + Cosine Similarity combined with geospatial bounding/Haversine distance (flags similar proposals within 300 meters).
-- **Cost Outlier Detector**: Employs Isolation Forest and Z-score deviation against benchmark Schedule of Rates (SOR) to detect over-budgeting or inflated material estimates.
-- **Fund Lapse Forecaster**: Uses time-series pacing models to alert authorities 90 days before fiscal year-end if sanctioned funds risk lapsing unspent.
+### 2.3 Machine Learning & Risk Layer (Pandas + Scikit-learn)
+- **Delay Risk Regressor**: Predicts probability of completion delay and estimated days of overrun using features including: work category, project scale (cost), implementing agency past performance rating, seasonal weather factors (e.g. monsoon months), and district administrative efficiency, plus stagnant progress detection.
+- **Duplicate & Overlap Detector**: Evaluates text descriptions with TF-IDF Vectorizer + Cosine Similarity combined with geospatial BallTree / Haversine distance (flags similar proposals within 300–500 meters).
+- **Cost Outlier Detector**: Employs Isolation Forest, regional SOR norms (>35% variance), and expenditure-vs-progress divergence to detect over-budgeting or inflated estimates.
+- **Payment Pattern Detector**: Flags March-rush spending, milestone-skipping payments, unverified vendor bursts, and over-disbursement.
+- **Hybrid Risk Engine & XAI (`ml_engine/risk_engine/`)**: Aggregates all 4 detection domains with deterministic governance rules and escalation floors into a 0–100 score (`LOW`/`MEDIUM`/`HIGH`/`CRITICAL`), generates Design Principle 7 neutral XAI narratives, prioritized remedial checklists, and closes the continuous monitoring loop via reviewer feedback calibration.
 
 ### 2.4 Persistence Layer (PostgreSQL)
 - **Relational Integrity**: Strict foreign key constraints and transactional consistency across all fund movements.

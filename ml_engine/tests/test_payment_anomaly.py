@@ -105,6 +105,34 @@ class TestPaymentAnomalyDetector(unittest.TestCase):
         res_march = self.detector.detect_one(march_ddmmyyyy, payments=payments)
         self.assertTrue(res_march.march_rush_flag)
 
+    def test_string_false_vendor_verified_and_explicit_zero_sanction(self) -> None:
+        proj = {
+            "project_code": "MPLADS-PAY-STR-01",
+            "sanctioned_cost": 3000000.0,
+            "actual_expenditure": 1600000.0,
+            "physical_progress_pct": 50.0,
+        }
+        payments = [
+            {"payment_date": "2024-08-01", "amount": 400000.0, "vendor_verified": "false"},
+            {"payment_date": "2024-08-05", "amount": 400000.0, "vendor_verified": "false"},
+            {"payment_date": "2024-08-10", "amount": 400000.0, "vendor_verified": "false"},
+            {"payment_date": "2024-08-15", "amount": 400000.0, "vendor_verified": "false"},
+        ]
+        res_str = self.detector.detect_one(proj, payments=payments)
+        self.assertTrue(res_str.unverified_vendor_burst_flag)
+        self.assertIn("UNVERIFIED_VENDOR_BURST", res_str.triggered_rules)
+
+        zero_sanc = {
+            "project_code": "MPLADS-PAY-ZERO-01",
+            "estimated_cost": 1500000.0,
+            "sanctioned_cost": 0.0,
+            "actual_expenditure": 500000.0,
+            "physical_progress_pct": 10.0,
+        }
+        res_zero = self.detector.detect_one(zero_sanc)
+        self.assertTrue(res_zero.over_disbursed_flag)
+        self.assertIn("OVER_DISBURSEMENT", res_zero.triggered_rules)
+
 
 if __name__ == "__main__":
     unittest.main()

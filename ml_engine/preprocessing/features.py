@@ -13,10 +13,12 @@ Computes analytical features for anomaly detection & delay prediction:
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional
 
 import numpy as np
 import pandas as pd
+
+from ml_engine.preprocessing.cleaning import normalize_date_series
 
 
 class FeatureEngineer:
@@ -42,11 +44,11 @@ class FeatureEngineer:
         expenditure = pd.to_numeric(_col("actual_expenditure", 0.0), errors="coerce").fillna(0.0)
         progress_pct = pd.to_numeric(_col("physical_progress_pct", 0.0), errors="coerce").fillna(0.0).clip(0.0, 100.0)
 
-        # Ensure datetime types
-        rec_date = pd.to_datetime(_col("recommendation_date", pd.NaT), errors="coerce")
-        sanc_date = pd.to_datetime(_col("sanction_date", pd.NaT), errors="coerce").fillna(rec_date)
-        target_date = pd.to_datetime(_col("target_completion_date", pd.NaT), errors="coerce")
-        actual_date = pd.to_datetime(_col("actual_completion_date", pd.NaT), errors="coerce")
+        # Ensure datetime types (handling mixed ISO YYYY-MM-DD & Indian DD/MM/YYYY formats)
+        rec_date = normalize_date_series(_col("recommendation_date", pd.NaT))
+        sanc_date = normalize_date_series(_col("sanction_date", pd.NaT)).fillna(rec_date)
+        target_date = normalize_date_series(_col("target_completion_date", pd.NaT))
+        actual_date = normalize_date_series(_col("actual_completion_date", pd.NaT))
 
         # 1. expenditure_to_progress_ratio: Cumulative Expenditure / Physical Progress %
         # Normalized by sanctioned_cost so ratio ~ 1.0 means expenditure % matches progress %

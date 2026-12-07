@@ -10,6 +10,8 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
+from pydantic import ValidationError
+
 from app.main import create_application
 from app.schemas.analytics import ExecutiveKpiResponse
 from app.schemas.project import ProjectCreateRequest, ProjectStatusUpdateRequest
@@ -115,6 +117,59 @@ class TestProjectsAndAnalyticsAPI(unittest.TestCase):
         )
         self.assertTrue(kpi_compliant.sc_quota_mandate_met)
         self.assertTrue(kpi_compliant.st_quota_mandate_met)
+
+    def test_project_schema_rejects_invalid_enums_dates_and_zero_cost(self) -> None:
+        """Verify ProjectCreateRequest and ProjectStatusUpdateRequest guard against invalid DB inputs."""
+        with self.assertRaises(ValidationError):
+            ProjectCreateRequest(
+                constituency_id=uuid.uuid4(),
+                district_id=uuid.uuid4(),
+                title="Invalid Category Work",
+                description="Testing invalid category validation",
+                category="INVALID_SECTOR",
+                estimated_cost=Decimal("100000.00"),
+                latitude=Decimal("25.31"),
+                longitude=Decimal("82.97"),
+                location_address="Varanasi",
+                recommendation_date=date(2024, 5, 1),
+                target_completion_date=date(2024, 12, 1),
+            )
+
+        with self.assertRaises(ValidationError):
+            ProjectCreateRequest(
+                constituency_id=uuid.uuid4(),
+                district_id=uuid.uuid4(),
+                title="Zero Cost Work",
+                description="Testing positive estimated_cost constraint",
+                category="DRINKING_WATER",
+                estimated_cost=Decimal("0.00"),
+                latitude=Decimal("25.31"),
+                longitude=Decimal("82.97"),
+                location_address="Varanasi",
+                recommendation_date=date(2024, 5, 1),
+                target_completion_date=date(2024, 12, 1),
+            )
+
+        with self.assertRaises(ValidationError):
+            ProjectCreateRequest(
+                constituency_id=uuid.uuid4(),
+                district_id=uuid.uuid4(),
+                title="Reversed Dates Work",
+                description="Testing target completion date chronology",
+                category="DRINKING_WATER",
+                estimated_cost=Decimal("100000.00"),
+                latitude=Decimal("25.31"),
+                longitude=Decimal("82.97"),
+                location_address="Varanasi",
+                recommendation_date=date(2024, 5, 1),
+                target_completion_date=date(2024, 1, 1),
+            )
+
+        with self.assertRaises(ValidationError):
+            ProjectStatusUpdateRequest(to_status="NOT_A_VALID_STATUS")
+
+        normalized = ProjectStatusUpdateRequest(to_status="sanctioned")
+        self.assertEqual(normalized.to_status, "SANCTIONED")
 
 
 if __name__ == "__main__":

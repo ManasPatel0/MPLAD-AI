@@ -133,27 +133,27 @@ flowchart TD
 ### 🧠 Member 4: ML Engineer 2 — Risk Scoring Engine & Explainable AI (XAI)
 **Primary Focus:** Unifying multiple detection outputs into a single transparent 0–100 risk score and generating human-interpretable explanations.
 
-- [ ] **Subtask 4.1: Hybrid Risk Scoring Engine (Rules + ML)**
+- [x] **Subtask 4.1: Hybrid Risk Scoring Engine (Rules + ML)** (Completed)
   - Design a composite scoring algorithm combining rule-based flags (e.g., payment violations, missing approvals) with ML anomaly probabilities into a normalized 0–100 score.
   - Apply weighted multi-factor aggregation:
     $$\text{Risk Score} = w_1(\text{Cost Anomaly}) + w_2(\text{Delay Risk}) + w_3(\text{Duplicate Probability}) + w_4(\text{Payment Irregularity})$$
-- [ ] **Subtask 4.2: Four-Tier Risk Stratification**
+- [x] **Subtask 4.2: Four-Tier Risk Stratification** (Completed)
   - Implement automated categorizer mapping scores to the official flowchart tiers:
     - **Low Risk (0 – 30):** Green (Routine monitoring)
     - **Medium Risk (31 – 60):** Yellow (Periodic review)
     - **High Risk (61 – 80):** Orange (Nodal officer inspection recommended)
     - **Critical Risk (81 – 100):** Red (Immediate audit flag)
-- [ ] **Subtask 4.3: Explainable AI (XAI) Diagnostic Module**
+- [x] **Subtask 4.3: Explainable AI (XAI) Diagnostic Module** (Completed)
   - Ensure the platform adheres to Design Principle 7: *"Flag risk indicators for review, not automatically declare fraud."*
   - Generate clear, human-readable explanations detailing:
     - **Why the project is flagged?** (e.g., "Expenditure is 85%, but verified progress is only 30%").
     - **Key contributing factors** with relative weight percentages.
-- [ ] **Subtask 4.4: Recommended Remedial Action Generator**
+- [x] **Subtask 4.4: Recommended Remedial Action Generator** (Completed)
   - Implement logic recommending concrete next steps for reviewers:
     - "Deploy field inspection team with geotagged photo verification."
     - "Cross-reference site coordinates with PMGSY road database to confirm non-duplication."
     - "Hold subsequent financial tranche pending utilization certificate."
-- [ ] **Subtask 4.5: Reviewer Feedback & Continuous Monitoring Loop (Flowchart Box 8)**
+- [x] **Subtask 4.5: Reviewer Feedback & Continuous Monitoring Loop (Flowchart Box 8)** (Completed)
   - Build feedback intake logic where auditors/officials submit feedback: `Confirmed Anomaly`, `False Positive`, or `Resolved`.
   - Log reviewer feedback to periodically fine-tune detection thresholds and retrain models.
 

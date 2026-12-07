@@ -36,7 +36,7 @@ flowchart TD
     W2 --> G2{{"GATE 2: Verify & Merge M3, M5/6 into main"}}:::gate
 
     subgraph W3["Wave 3: Risk Engine & API Integration"]
-        M4_1["Member 4 (feature/m4-risk-engine-xai)\n• 0-100 Hybrid Scoring Engine\n• 4 Tiers: Low/Med/High/Critical\n• Explainable AI (XAI) & Feedback Loop"]:::ml
+        M4_1["Member 4 (feature/m4-risk-engine-xai) [SUBTASKS 4.1-4.5 COMPLETED]\n• 0-100 Hybrid Scoring Engine\n• 4 Tiers: Low/Med/High/Critical\n• Explainable AI (XAI) & Feedback Loop"]:::ml
         M1_2["Member 1 (Leader)\n• Connects ML & Risk Models to FastAPI\n• /api/v1/ai/* & project precheck routes"]:::lead
     end
 

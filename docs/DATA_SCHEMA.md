@@ -208,7 +208,7 @@ CREATE TABLE users (
     password_hash VARCHAR(256) NOT NULL,
     full_name VARCHAR(128) NOT NULL,
     role VARCHAR(32) NOT NULL CHECK (role IN (
-        'MOSPI_ADMIN', 'MP', 'DISTRICT_COLLECTOR', 'IMPLEMENTING_AGENCY', 'CITIZEN'
+        'MOSPI_ADMIN', 'MP', 'DISTRICT_COLLECTOR', 'AUDITOR', 'IMPLEMENTING_AGENCY', 'CITIZEN'
     )),
     constituency_id UUID REFERENCES constituencies(id) ON DELETE SET NULL,
     district_id UUID REFERENCES districts(id) ON DELETE SET NULL,

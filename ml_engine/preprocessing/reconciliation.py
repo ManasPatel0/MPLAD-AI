@@ -21,6 +21,8 @@ from typing import Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from ml_engine.preprocessing.cleaning import normalize_date_series
+
 
 @dataclass
 class ReconciliationReport:
@@ -50,8 +52,7 @@ class MultiSourceReconciler:
         payments_df: Optional[pd.DataFrame] = None,
     ) -> Tuple[pd.DataFrame, ReconciliationReport]:
         """Merge multi-source datasets and compute financial reconciliation flags."""
-        report = ReconciliationReport(total_rows := len(projects_df))  # noqa: F841
-        report.total_projects = len(projects_df)
+        report = ReconciliationReport(total_projects=len(projects_df))
 
         if projects_df.empty:
             return projects_df.copy(), report
@@ -111,15 +112,18 @@ class MultiSourceReconciler:
 
         # 4. Aggregate & Merge Payment Disbursements
         if payments_df is not None and not payments_df.empty:
+            pay_work = payments_df.copy()
+            if "payment_date" in pay_work.columns:
+                pay_work["payment_date"] = normalize_date_series(pay_work["payment_date"])
             p_agg = (
-                payments_df.groupby("project_code", as_index=False)
+                pay_work.groupby("project_code", as_index=False)
                 .agg(
                     cumulative_tranche_released=("amount", "sum"),
                     tranche_count=("amount", "count"),
-                    last_payment_date=("payment_date", "max") if "payment_date" in payments_df.columns else ("amount", "count"),
+                    last_payment_date=("payment_date", "max") if "payment_date" in pay_work.columns else ("amount", "count"),
                 )
             )
-            if "payment_date" not in payments_df.columns:
+            if "payment_date" not in pay_work.columns:
                 p_agg = p_agg.drop(columns=["last_payment_date"])
             merged = merged.merge(p_agg, on="project_code", how="left")
             report.matched_payments = int(merged["cumulative_tranche_released"].notna().sum())
