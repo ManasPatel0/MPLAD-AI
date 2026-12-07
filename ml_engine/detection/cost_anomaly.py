@@ -70,6 +70,12 @@ class CostAnomalyResult:
         return asdict(self)
 
 
+def _series_or_default(df: pd.DataFrame, col: str, default: Any) -> pd.Series:
+    if col in df.columns:
+        return df[col]
+    return pd.Series(default, index=df.index)
+
+
 def _safe_float(value: Any, default: float = 0.0) -> float:
     try:
         if value is None or (isinstance(value, float) and np.isnan(value)):
@@ -106,8 +112,8 @@ class CostAnomalyDetector:
             raise ValueError("Cannot fit CostAnomalyDetector on an empty DataFrame.")
 
         work = df.copy()
-        work["category"] = work.get("category", "OTHER").fillna("OTHER").astype(str).str.upper()
-        work["estimated_cost"] = pd.to_numeric(work.get("estimated_cost", 0.0), errors="coerce").fillna(0.0)
+        work["category"] = _series_or_default(work, "category", "OTHER").fillna("OTHER").astype(str).str.upper()
+        work["estimated_cost"] = pd.to_numeric(_series_or_default(work, "estimated_cost", 0.0), errors="coerce").fillna(0.0)
 
         valid_costs = work.loc[work["estimated_cost"] > 0, "estimated_cost"]
         self.global_median_cost_ = float(valid_costs.median()) if not valid_costs.empty else 2500000.0
@@ -184,11 +190,11 @@ class CostAnomalyDetector:
     def _build_feature_matrix(self, df: pd.DataFrame) -> pd.DataFrame:
         out = pd.DataFrame(index=df.index)
 
-        est_cost = pd.to_numeric(df.get("estimated_cost", 0.0), errors="coerce").fillna(0.0).clip(lower=1.0)
-        sanc_cost = pd.to_numeric(df.get("sanctioned_cost", est_cost), errors="coerce").fillna(est_cost)
-        expenditure = pd.to_numeric(df.get("actual_expenditure", 0.0), errors="coerce").fillna(0.0)
-        progress = pd.to_numeric(df.get("physical_progress_pct", 0.0), errors="coerce").fillna(0.0).clip(0.0, 100.0)
-        planned_days = pd.to_numeric(df.get("target_duration_days", 270), errors="coerce").fillna(270).clip(lower=1.0)
+        est_cost = pd.to_numeric(_series_or_default(df, "estimated_cost", 0.0), errors="coerce").fillna(0.0).clip(lower=1.0)
+        sanc_cost = pd.to_numeric(_series_or_default(df, "sanctioned_cost", est_cost), errors="coerce").fillna(est_cost)
+        expenditure = pd.to_numeric(_series_or_default(df, "actual_expenditure", 0.0), errors="coerce").fillna(0.0)
+        progress = pd.to_numeric(_series_or_default(df, "physical_progress_pct", 0.0), errors="coerce").fillna(0.0).clip(0.0, 100.0)
+        planned_days = pd.to_numeric(_series_or_default(df, "target_duration_days", 270), errors="coerce").fillna(270).clip(lower=1.0)
 
         cats = df.get("category", pd.Series("OTHER", index=df.index)).fillna("OTHER").astype(str).str.upper()
         dists = (
@@ -257,10 +263,10 @@ class CostAnomalyDetector:
         features = self._build_feature_matrix(df)
         iso_scores = self.pipeline_.decision_function(features[COST_FEATURE_COLUMNS])
 
-        est_costs = pd.to_numeric(df.get("estimated_cost", 0.0), errors="coerce").fillna(0.0)
-        sanc_costs = pd.to_numeric(df.get("sanctioned_cost", est_costs), errors="coerce").fillna(est_costs)
-        expenditures = pd.to_numeric(df.get("actual_expenditure", 0.0), errors="coerce").fillna(0.0)
-        progresses = pd.to_numeric(df.get("physical_progress_pct", 0.0), errors="coerce").fillna(0.0).clip(0.0, 100.0)
+        est_costs = pd.to_numeric(_series_or_default(df, "estimated_cost", 0.0), errors="coerce").fillna(0.0)
+        sanc_costs = pd.to_numeric(_series_or_default(df, "sanctioned_cost", est_costs), errors="coerce").fillna(est_costs)
+        expenditures = pd.to_numeric(_series_or_default(df, "actual_expenditure", 0.0), errors="coerce").fillna(0.0)
+        progresses = pd.to_numeric(_series_or_default(df, "physical_progress_pct", 0.0), errors="coerce").fillna(0.0).clip(0.0, 100.0)
         cats = df.get("category", pd.Series("OTHER", index=df.index)).fillna("OTHER").astype(str).str.upper()
         dists = (
             df["district_name"].fillna("").astype(str)
