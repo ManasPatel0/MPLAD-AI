@@ -134,7 +134,7 @@ Detailed architectural specifications are available in the [docs/](docs) directo
 
 | Tier | Technology | Key Packages |
 | :--- | :--- | :--- |
-| **Frontend** | React 18, Vite 5, Tailwind CSS | `react-router-dom`, `@tanstack/react-query`, `lucide-react`, `leaflet`, `recharts` |
+| **Frontend** | React 18, Vite 5, Tailwind CSS | `react-router-dom`, `lucide-react`, `recharts`, `jspdf`, `jspdf-autotable`, `xlsx` |
 | **Backend** | FastAPI, Python 3.11+ | `pydantic-v2`, `sqlalchemy-2.0`, `alembic`, `asyncpg`, `python-jose`, `passlib` |
 | **Database** | PostgreSQL 15+ | Relational schema with spatial indices, PostGIS-compatible |
 | **Machine Learning** | Scikit-learn, Pandas, NumPy | `scikit-learn`, `pandas`, `numpy`, `scipy`, `joblib` |
@@ -205,7 +205,7 @@ npm run dev
 
 ### 🧪 Verification & Health Check Results (Phase 1 & ML Engine)
 - **Backend Tests**: Run `python -m unittest discover -s tests -v` in `backend` (34 passing unit & integration tests covering health, RBAC/JWT, Neon DB config, ingestion, models, and project schemas).
-- **Frontend Build Verification**: Run `npm run build` in `frontend` (TypeScript `tsc` compiles clean, Vite bundles production assets).
+- **Frontend Build & Unit Tests (Member 5)**: Run `npm test` and `npm run build` in `frontend` (Vitest unit tests for normalizers/filters/exports, TypeScript `tsc` check, and Vite production bundle).
 - **ML Engine Training & Tests (Members 2, 3 & 4)**:
   ```bash
   # From repository root (Python 3.11+ recommended)

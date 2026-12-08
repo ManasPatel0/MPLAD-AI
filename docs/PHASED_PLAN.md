@@ -13,7 +13,7 @@ Each member owns **1 Flowchart Domain and 5 dedicated Subtasks** (Detailed in [T
 | **Member 2** | Data Preprocessing Specialist | 3. Data Preprocessing & Feature Engineering | Cleaning Pipelines, Source Integration, Standardized Parquet Dataset | **Completed (2.1–2.5)** |
 | **Member 3** | ML Engineer 1 (Detection Specialist)| 4. Analysis & Detection Modules | Cost Anomaly, Delay Regressor, Duplicate (NLP+Geo), Payment Anomaly, Inference Service | **Completed (3.1–3.5)** |
 | **Member 4** | ML Engineer 2 (Risk & Explainable AI)| 5. Risk Scoring & 8. Continuous Feedback Loop | 0-100 Hybrid Risk Engine, XAI Reasoning, Remedial Recommendations | **Completed (4.1–4.5)** |
-| **Member 5** | Frontend Lead (Dashboards & Reports) | 6. Web Application (KPIs, Explorer, Analytics, Exports) | React 18 + Vite Shell, Executive KPIs, Multi-Filter Explorer, PDF Export | In Progress |
+| **Member 5** | Frontend Lead (Dashboards & Reports) | 6. Web Application (KPIs, Explorer, Analytics, Exports) | React 18 + Vite Shell, Executive KPIs, Multi-Filter Explorer, PDF/Excel/CSV Export | **Completed (5.1–5.5)** |
 | **Member 6** | Frontend & GIS Specialist (Maps & Dossier)| 6. India GIS Map, Detailed Project Dossier & XAI Views | Interactive Leaflet Map, Flagged Heatmap, Deep-dive Project Dossier | Pending |
 
 ---
@@ -40,7 +40,7 @@ gantt
     Hybrid 0-100 Risk Engine & XAI (M4)     :done,    p3_1, 2026-10-30, 2d
     Connect ML & Risk Routes in FastAPI (M1):active,  p3_2, 2026-10-31, 2d
     section Phase 4: Dashboards, GIS & Hardening
-    Executive KPIs, Explorer & Exports (M5) :         p4_1, 2026-11-01, 2d
+    Executive KPIs, Explorer & Exports (M5) :done,    p4_1, 2026-11-01, 2d
     India GIS Map & Project Dossier (M6)    :         p4_2, 2026-11-01, 2d
     Docker Orchestration & Load Test (M1)   :         p4_3, 2026-11-03, 1d
     section Phase 5: Demo & Pitch
@@ -95,8 +95,9 @@ gantt
 
 ### Phase 4: Dashboards, India GIS Map, Citizen Portal & Hardening (Members 5, 6 & 1)
 - **Objective**: Connect executive dashboards, multi-parametric project explorer, interactive India GIS map, deep-dive dossier, and PDF/Excel export tools to live APIs.
-- **Member 5 (Frontend Lead)**:
-  - Build executive summary KPIs, 15% SC / 7.5% ST statutory quota compliance meters, Recharts utilization/agency analytics, multi-filter project explorer, and PDF/CSV/Excel report exports.
+- **Member 5 (Frontend Lead — Completed)**:
+  - Implemented JWT `AuthContext`, `/login` portal, `ProtectedRoute`, and responsive desktop/mobile shell (`Header`, `Sidebar`).
+  - Built executive summary KPIs, 15% SC / 7.5% ST statutory quota compliance meters (`QuotaComplianceCard`), `/funds` tracker (`FundsQuotaPage`), Recharts pacing/sector/agency/risk-histogram visualizations (`ExpenditureChart`, `AnalyticsCharts`, `/analytics`), multi-filter project explorer (`/projects`, `ProjectTable`), and PDF/Excel/CSV export suite (`exportReports.ts`).
 - **Member 6 (Frontend & GIS Specialist)**:
   - Build interactive Leaflet India GIS map with 4-tier color-coded risk pins (`Green`, `Yellow`, `Orange`, `Red`), project dossier view, XAI evidence panel, and role-specific mobile-responsive views.
 - **Member 1 (Lead)**:

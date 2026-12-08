@@ -27,7 +27,7 @@ flowchart TD
 
     subgraph W2["Wave 2: Core ML Detection Models & Frontend Modules"]
         M3_1["Member 3 (feature/m3-detection-models) [SUBTASKS 3.1-3.5 COMPLETED]\n• Cost, Delay, Duplicate & Payment Detectors\n• Serializes cost_model, delay_model, duplicate_index (.joblib)\n• Exposes DetectionService & modular inference API"]:::ml
-        M5_1["Member 5 (feature/m5-dashboard-analytics)\n• Executive KPI Dashboard\n• Multi-Filter Project Table & Exports"]:::ui
+        M5_1["Member 5 (feature/m5-dashboard-analytics) [SUBTASKS 5.1-5.5 COMPLETED]\n• Auth Context, Executive KPIs & SC/ST Quota Meters\n• Multi-Filter Project Explorer, Recharts Analytics & PDF/Excel/CSV Exports"]:::ui
         M6_1["Member 6 (feature/m6-gis-project-dossier)\n• Leaflet India GIS Map Setup\n• Boundary & Marker Layers"]:::ui
     end
 

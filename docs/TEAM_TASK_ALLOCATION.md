@@ -162,24 +162,24 @@ flowchart TD
 ### 🎨 Member 5: Frontend Lead — Executive Dashboard, Analytics & Reports
 **Primary Focus:** Creating the main web application UI, executive summary metrics, project exploration tools, and report export engines.
 
-- [ ] **Subtask 5.1: React + Vite Shell, Design System & Authentication**
+- [x] **Subtask 5.1: React + Vite Shell, Design System & Authentication** (Completed)
   - Configure modern React 18 + Vite + Tailwind CSS design system with Government-grade typography and responsive layout.
   - Implement JWT authentication context, protected routes, and navigation shell (Sidebar, Navbar, User Profile).
-- [ ] **Subtask 5.2: Executive Dashboard & Summary KPIs**
+- [x] **Subtask 5.2: Executive Dashboard & Summary KPIs** (Completed)
   - Build top-level summary KPI cards:
     - Total Recommended vs Sanctioned vs Completed Works.
     - Total Funds Released vs Utilized.
     - Active Delay Count & High/Critical Risk Anomaly Badges.
     - Statutory SC/ST Quota Compliance Meters (15% SC / 7.5% ST target tracking).
-- [ ] **Subtask 5.3: Project Explorer with Multi-Parametric Filters**
+- [x] **Subtask 5.3: Project Explorer with Multi-Parametric Filters** (Completed)
   - Build a searchable, responsive data table with multi-criteria filtering:
     - Filter by State, District, Constituency, Financial Year, Sector (Drinking Water, Sanitation, Roads, Education), Implementing Agency, and Risk Level.
-- [ ] **Subtask 5.4: Analytics & Trend Visualizations (Recharts)**
+- [x] **Subtask 5.4: Analytics & Trend Visualizations (Recharts)** (Completed)
   - Develop interactive charts:
     - Fund utilization pacing curve across months.
     - Agency efficiency ranking and average delay bar charts.
     - Sector distribution pie charts and risk score histogram.
-- [ ] **Subtask 5.5: Report Export Suite (PDF / Excel / CSV)**
+- [x] **Subtask 5.5: Report Export Suite (PDF / Excel / CSV)** (Completed)
   - Implement client-side export utility generating:
     - Downloadable PDF Executive Briefings.
     - Filtered Excel / CSV spreadsheets of flagged projects for field audit teams.
