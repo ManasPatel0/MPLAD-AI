@@ -19,7 +19,12 @@ import {
   fetchProjects,
   seedSampleProjects,
 } from '../services/api';
-import { BackendExecutiveKpis, ProjectItem } from '../types';
+import { BackendExecutiveKpis, KpiSummary, ProjectItem } from '../types';
+import {
+  exportExecutivePdfBrief,
+  exportProjectsCsv,
+  exportProjectsExcel,
+} from '../utils/exportReports';
 
 export const DashboardPage: React.FC = () => {
   const [liveKpis, setLiveKpis] = useState<BackendExecutiveKpis | null>(null);
@@ -117,6 +122,22 @@ export const DashboardPage: React.FC = () => {
     ? liveKpis.active_anomalies_count
     : MOCK_KPI_SUMMARY.ai_flagged_count;
 
+  const exportKpiPayload: KpiSummary = {
+    total_entitlement_cr: MOCK_KPI_SUMMARY.total_entitlement_cr,
+    sanctioned_amount_cr: Number(sanctionedCr),
+    expenditure_amount_cr: Number(spentCr),
+    unspent_balance_cr: Number(Math.max(0, Number(sanctionedCr) - Number(spentCr)).toFixed(2)),
+    total_works: totalWorks,
+    proposed_works: proposedWorks,
+    sanctioned_works: sanctionedWorks,
+    completed_works: completedWorks,
+    in_progress_works: inProgressWorks,
+    stalled_works: stalledWorks,
+    sc_quota_pct: scPct,
+    st_quota_pct: stPct,
+    ai_flagged_count: anomaliesCount,
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Banner & Context Controls */}
@@ -165,21 +186,29 @@ export const DashboardPage: React.FC = () => {
           </button>
           <button
             type="button"
-            disabled
-            title="Activates in Subtask 5.5"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-400 text-xs font-semibold shadow-2xs cursor-not-allowed"
+            onClick={() => exportExecutivePdfBrief(projects, exportKpiPayload)}
+            title="Download PDF Executive Briefing"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 shadow-2xs transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Export Brief</span>
+            <span>Export PDF</span>
           </button>
           <button
             type="button"
-            disabled
-            title="Activates in Subtask 5.5"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gov-navy/60 text-white text-xs font-semibold shadow-2xs cursor-not-allowed"
+            onClick={() => exportProjectsExcel(projects, exportKpiPayload)}
+            title="Download Excel (.xlsx) Audit Workbook"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gov-navy text-white text-xs font-semibold hover:bg-gov-navy-light shadow-2xs transition-colors"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Audit Excel</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => exportProjectsCsv(projects)}
+            title="Download CSV"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 shadow-2xs transition-colors"
+          >
+            <span>CSV</span>
           </button>
         </div>
       </div>
