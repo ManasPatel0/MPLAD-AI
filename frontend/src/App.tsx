@@ -4,6 +4,7 @@ import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { ApiStatusModal } from './components/ApiStatusModal';
 import { AuthProvider } from './context/AuthContext';
+import { AnalyticsPage } from './pages/AnalyticsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FundsQuotaPage } from './pages/FundsQuotaPage';
 import { LoginPage } from './pages/LoginPage';
@@ -58,6 +59,9 @@ const AppShell: React.FC = () => {
 
             {/* Project Explorer */}
             <Route path="/projects" element={<ProjectsExplorerPage />} />
+
+            {/* Analytics & Trend Visualizations */}
+            <Route path="/analytics" element={<AnalyticsPage />} />
 
             {/* Authentication Portal */}
             <Route path="/login" element={<LoginPage />} />
