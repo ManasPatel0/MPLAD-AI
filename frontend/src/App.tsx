@@ -10,19 +10,29 @@ import { FundsQuotaPage } from './pages/FundsQuotaPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProjectsExplorerPage } from './pages/ProjectsExplorerPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
-import { fetchHealthCheck, HealthCheckResult } from './services/api';
+import { fetchExecutiveKpis, fetchHealthCheck, HealthCheckResult } from './services/api';
+import { MOCK_KPI_SUMMARY } from './data/mockData';
 
 const AppShell: React.FC = () => {
   const [health, setHealth] = useState<HealthCheckResult | null>(null);
   const [isLoadingHealth, setIsLoadingHealth] = useState<boolean>(true);
   const [isHealthModalOpen, setIsHealthModalOpen] = useState<boolean>(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
+  const [activeAnomalyCount, setActiveAnomalyCount] = useState<number>(
+    MOCK_KPI_SUMMARY.ai_flagged_count
+  );
 
   const checkHealth = useCallback(async () => {
     setIsLoadingHealth(true);
     try {
-      const res = await fetchHealthCheck();
+      const [res, kpis] = await Promise.all([
+        fetchHealthCheck(),
+        fetchExecutiveKpis(),
+      ]);
       setHealth(res);
+      if (kpis && kpis.total_projects > 0) {
+        setActiveAnomalyCount(kpis.active_anomalies_count);
+      }
     } finally {
       setIsLoadingHealth(false);
     }
@@ -50,6 +60,7 @@ const AppShell: React.FC = () => {
           onRefreshHealth={checkHealth}
           onOpenHealthModal={() => setIsHealthModalOpen(true)}
           onToggleMobileMenu={() => setIsMobileMenuOpen((prev) => !prev)}
+          activeAnomalyCount={activeAnomalyCount}
         />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">

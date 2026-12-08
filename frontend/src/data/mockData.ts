@@ -17,9 +17,9 @@ import {
 
 export const MOCK_KPI_SUMMARY: KpiSummary = {
   total_entitlement_cr: 25.0, // ₹ 5 Cr x 5 Constituencies sample
-  sanctioned_amount_cr: 19.85,
-  expenditure_amount_cr: 12.4,
-  unspent_balance_cr: 7.45,
+  sanctioned_amount_cr: 4.42,
+  expenditure_amount_cr: 2.85,
+  unspent_balance_cr: 1.57,
   total_works: 12,
   proposed_works: 2,
   sanctioned_works: 2,

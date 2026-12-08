@@ -4,6 +4,7 @@ import { fetchCurrentUser, loginUser, registerUser } from '../services/api';
 
 const TOKEN_STORAGE_KEY = 'mplad_ai_token';
 const DEMO_USER_STORAGE_KEY = 'mplad_ai_demo_user';
+const LOGGED_OUT_FLAG_KEY = 'mplad_ai_logged_out';
 
 const DEMO_USERS: Record<SystemRole, AuthUser> = {
   MOSPI_ADMIN: {
@@ -109,6 +110,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
 
+      if (sessionStorage.getItem(LOGGED_OUT_FLAG_KEY) === 'true') {
+        setIsLoading(false);
+        return;
+      }
+
       // Default to District Collector demo profile so Executive Dashboard works out-of-the-box
       const defaultDemo = DEMO_USERS.DISTRICT_COLLECTOR;
       setUser(defaultDemo);
@@ -127,6 +133,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         error: 'Invalid credentials or backend gateway unavailable. You can use Demo Role Sign-In below.',
       };
     }
+    sessionStorage.removeItem(LOGGED_OUT_FLAG_KEY);
     localStorage.setItem(TOKEN_STORAGE_KEY, res.access_token);
     localStorage.removeItem(DEMO_USER_STORAGE_KEY);
     setToken(res.access_token);
@@ -144,6 +151,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           error: 'Registration failed. Ensure the FastAPI backend is running and email is unique.',
         };
       }
+      sessionStorage.removeItem(LOGGED_OUT_FLAG_KEY);
       localStorage.setItem(TOKEN_STORAGE_KEY, res.access_token);
       localStorage.removeItem(DEMO_USER_STORAGE_KEY);
       setToken(res.access_token);
@@ -156,6 +164,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const loginAsDemoRole = useCallback((role: SystemRole) => {
     const demoUser = DEMO_USERS[role];
+    sessionStorage.removeItem(LOGGED_OUT_FLAG_KEY);
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.setItem(DEMO_USER_STORAGE_KEY, JSON.stringify(demoUser));
     setToken(null);
@@ -164,6 +173,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const logout = useCallback(() => {
+    sessionStorage.setItem(LOGGED_OUT_FLAG_KEY, 'true');
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem(DEMO_USER_STORAGE_KEY);
     setToken(null);

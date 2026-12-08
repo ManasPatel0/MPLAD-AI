@@ -32,6 +32,7 @@ export const DashboardPage: React.FC = () => {
   const [isLiveProjects, setIsLiveProjects] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSeeding, setIsSeeding] = useState<boolean>(false);
+  const [seedMessage, setSeedMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const loadDashboardData = useCallback(async () => {
     setIsLoading(true);
@@ -65,10 +66,20 @@ export const DashboardPage: React.FC = () => {
 
   const handleSeedData = async () => {
     setIsSeeding(true);
+    setSeedMessage(null);
     try {
       const success = await seedSampleProjects();
       if (success) {
         await loadDashboardData();
+        setSeedMessage({
+          type: 'success',
+          text: 'Sample MPLADS projects seeded into PostgreSQL and dashboard refreshed.',
+        });
+      } else {
+        setSeedMessage({
+          type: 'error',
+          text: 'Could not reach FastAPI /ingest/seed-sample. Start the backend server or continue in Demo Mode.',
+        });
       }
     } finally {
       setIsSeeding(false);
@@ -214,6 +225,25 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* KPI Cards Row */}
+      {seedMessage && (
+        <div
+          className={`px-4 py-2.5 rounded-xl border text-xs flex items-center justify-between ${
+            seedMessage.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-amber-50 border-amber-200 text-amber-900'
+          }`}
+        >
+          <span>{seedMessage.text}</span>
+          <button
+            type="button"
+            onClick={() => setSeedMessage(null)}
+            className="font-bold ml-4 hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
           title="Funds Released vs Utilized"

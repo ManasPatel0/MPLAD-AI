@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Coins,
   ShieldCheck,
@@ -8,10 +8,24 @@ import {
   Info,
 } from 'lucide-react';
 import { MOCK_FUND_FORECASTS } from '../data/mockData';
-import { FundForecastSummary } from '../types';
+import { fetchExecutiveKpis } from '../services/api';
+import { BackendExecutiveKpis, FundForecastSummary } from '../types';
 
 export const FundsQuotaPage: React.FC = () => {
   const [selectedState, setSelectedState] = useState<string>('ALL');
+  const [liveKpis, setLiveKpis] = useState<BackendExecutiveKpis | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchExecutiveKpis().then((res) => {
+      if (active && res && res.total_projects > 0) {
+        setLiveKpis(res);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const states = Array.from(new Set(MOCK_FUND_FORECASTS.map((f) => f.state)));
   const forecasts: FundForecastSummary[] =
@@ -142,11 +156,18 @@ export const FundsQuotaPage: React.FC = () => {
       </div>
 
       {/* Info Note */}
-      <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-2.5 flex items-center gap-2 text-xs text-blue-900">
-        <Info className="w-4 h-4 text-blue-600 shrink-0" />
-        <span>
-          Under MPLADS guidelines, each constituency must allocate at least <strong>15%</strong> of annual entitlement to Scheduled Caste (SC) areas and <strong>7.5%</strong> to Scheduled Tribe (ST) areas.
-        </span>
+      <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-blue-900">
+        <div className="flex items-center gap-2">
+          <Info className="w-4 h-4 text-blue-600 shrink-0" />
+          <span>
+            Under MPLADS guidelines, each constituency must allocate at least <strong>15%</strong> of annual entitlement to Scheduled Caste (SC) areas and <strong>7.5%</strong> to Scheduled Tribe (ST) areas.
+          </span>
+        </div>
+        {liveKpis && (
+          <span className="shrink-0 font-mono text-[11px] bg-white px-2.5 py-1 rounded-md border border-blue-200 text-blue-800">
+            Live DB: SC {liveKpis.sc_quota_allocation_pct}% • ST {liveKpis.st_quota_allocation_pct}%
+          </span>
+        )}
       </div>
 
       {/* Constituency Cards */}

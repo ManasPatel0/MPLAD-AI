@@ -175,7 +175,7 @@ export const ExpenditureChart: React.FC = () => {
                 ))}
               </Pie>
               <Tooltip
-                formatter={(value: number, name: string) => [`₹ ${value} Cr`, name]}
+                formatter={(value, name) => [`₹ ${value ?? 0} Cr`, String(name ?? '')]}
                 contentStyle={{
                   backgroundColor: '#0f172a',
                   borderColor: '#334155',

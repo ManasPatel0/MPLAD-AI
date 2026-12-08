@@ -74,10 +74,12 @@ export const ProjectTable: React.FC<ProjectTableProps> = ({
   }, [externalProjects]);
 
   useEffect(() => {
-    if (initialRiskFilter && initialRiskFilter !== 'ALL') {
-      setFilters((prev) => ({ ...prev, riskLevel: initialRiskFilter }));
-      setCurrentPage(1);
-    }
+    setFilters((prev) =>
+      prev.riskLevel === initialRiskFilter
+        ? prev
+        : { ...prev, riskLevel: initialRiskFilter || 'ALL' }
+    );
+    setCurrentPage(1);
   }, [initialRiskFilter]);
 
   const sourceProjects = externalProjects ?? internalProjects;
@@ -108,13 +110,16 @@ export const ProjectTable: React.FC<ProjectTableProps> = ({
   const filteredAndSorted = useMemo(() => {
     const filtered = filterProjects(sourceProjects, filters);
     return [...filtered].sort((a, b) => {
-      let valA: number | string = a[sortField];
-      let valB: number | string = b[sortField];
+      let numA = 0;
+      let numB = 0;
       if (sortField === 'recommendation_date') {
-        valA = new Date(a.recommendation_date).getTime() || 0;
-        valB = new Date(b.recommendation_date).getTime() || 0;
+        numA = new Date(a.recommendation_date).getTime() || 0;
+        numB = new Date(b.recommendation_date).getTime() || 0;
+      } else {
+        numA = Number(a[sortField]) || 0;
+        numB = Number(b[sortField]) || 0;
       }
-      const diff = Number(valA) - Number(valB);
+      const diff = numA - numB;
       return sortDesc ? -diff : diff;
     });
   }, [sourceProjects, filters, sortField, sortDesc]);

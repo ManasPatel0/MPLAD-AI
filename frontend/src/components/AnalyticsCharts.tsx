@@ -115,7 +115,7 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({
               <XAxis dataKey="tier" tick={{ fontSize: 11, fill: '#475569' }} stroke="#cbd5e1" />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} stroke="#cbd5e1" />
               <Tooltip
-                formatter={(value: number) => [`${value} projects`, 'Count']}
+                formatter={(value) => [`${value ?? 0} projects`, 'Count']}
                 contentStyle={{
                   backgroundColor: '#0f172a',
                   borderColor: '#334155',

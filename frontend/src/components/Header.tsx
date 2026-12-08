@@ -28,7 +28,7 @@ export const Header: React.FC<HeaderProps> = ({
   onRefreshHealth,
   onOpenHealthModal,
   onToggleMobileMenu,
-  activeAnomalyCount = 14,
+  activeAnomalyCount,
 }) => {
   const isOnline = health?.isOnline ?? false;
   const { user, isAuthenticated, isDemoMode, logout } = useAuth();
@@ -145,11 +145,15 @@ export const Header: React.FC<HeaderProps> = ({
           {/* AI Alerts Indicator */}
           <Link
             to="/projects?risk=HIGH"
-            title={`${activeAnomalyCount} Active AI Anomaly Flags`}
+            title={
+              activeAnomalyCount !== undefined
+                ? `${activeAnomalyCount} Active AI Anomaly Flags — Click to inspect`
+                : 'Inspect High-Risk AI Anomaly Flags'
+            }
             className="relative p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
           >
             <Bell className="w-4 h-4" />
-            {activeAnomalyCount > 0 && (
+            {(activeAnomalyCount === undefined || activeAnomalyCount > 0) && (
               <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-amber-500 rounded-full ring-2 ring-white"></span>
             )}
           </Link>
