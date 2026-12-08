@@ -3,14 +3,17 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { ApiStatusModal } from './components/ApiStatusModal';
+import { AuthProvider } from './context/AuthContext';
 import { DashboardPage } from './pages/DashboardPage';
+import { LoginPage } from './pages/LoginPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { fetchHealthCheck, HealthCheckResult } from './services/api';
 
-export const App: React.FC = () => {
+const AppShell: React.FC = () => {
   const [health, setHealth] = useState<HealthCheckResult | null>(null);
   const [isLoadingHealth, setIsLoadingHealth] = useState<boolean>(true);
   const [isHealthModalOpen, setIsHealthModalOpen] = useState<boolean>(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
 
   const checkHealth = useCallback(async () => {
     setIsLoadingHealth(true);
@@ -24,30 +27,35 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     checkHealth();
-    // Re-check periodically every 30 seconds
     const interval = setInterval(checkHealth, 30000);
     return () => clearInterval(interval);
   }, [checkHealth]);
 
   return (
-    <BrowserRouter>
-      <div className="flex min-h-screen bg-slate-50 font-sans antialiased text-slate-900">
-        {/* Left Navigation Sidebar */}
-        <Sidebar />
+    <div className="flex min-h-screen bg-slate-50 font-sans antialiased text-slate-900">
+      {/* Left Navigation Sidebar (Desktop + Mobile Drawer) */}
+      <Sidebar
+        isMobileOpen={isMobileMenuOpen}
+        onCloseMobile={() => setIsMobileMenuOpen(false)}
+      />
 
-        {/* Primary Content Container */}
-        <div className="flex-1 flex flex-col min-w-0">
-          <Header
-            health={health}
-            isLoadingHealth={isLoadingHealth}
-            onRefreshHealth={checkHealth}
-            onOpenHealthModal={() => setIsHealthModalOpen(true)}
-          />
+      {/* Primary Content Container */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <Header
+          health={health}
+          isLoadingHealth={isLoadingHealth}
+          onRefreshHealth={checkHealth}
+          onOpenHealthModal={() => setIsHealthModalOpen(true)}
+          onToggleMobileMenu={() => setIsMobileMenuOpen((prev) => !prev)}
+        />
 
-          <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-            <Routes>
-              {/* Executive Overview */}
-              <Route path="/" element={<DashboardPage />} />
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          <Routes>
+            {/* Executive Overview */}
+            <Route path="/" element={<DashboardPage />} />
+
+            {/* Authentication Portal */}
+            <Route path="/login" element={<LoginPage />} />
 
               {/* MP Recommendation Portal */}
               <Route
@@ -178,6 +186,15 @@ export const App: React.FC = () => {
           onRefresh={checkHealth}
         />
       </div>
+  );
+};
+
+export const App: React.FC = () => {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppShell />
+      </AuthProvider>
     </BrowserRouter>
   );
 };
