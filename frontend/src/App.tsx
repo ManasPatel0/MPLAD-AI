@@ -5,6 +5,7 @@ import { Sidebar } from './components/Sidebar';
 import { ApiStatusModal } from './components/ApiStatusModal';
 import { AuthProvider } from './context/AuthContext';
 import { DashboardPage } from './pages/DashboardPage';
+import { FundsQuotaPage } from './pages/FundsQuotaPage';
 import { LoginPage } from './pages/LoginPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { fetchHealthCheck, HealthCheckResult } from './services/api';
@@ -115,23 +116,7 @@ const AppShell: React.FC = () => {
               />
 
               {/* Fund Accounting & Quota Compliance */}
-              <Route
-                path="/funds"
-                element={
-                  <PlaceholderPage
-                    title="Fund Allocation & Statutory Quota Tracker"
-                    moduleRole="Member 5 (Frontend Lead) & Member 1 (Backend)"
-                    phase="Phase 3 Sprint"
-                    description="Financial accounting engine monitoring the statutory ₹5.00 Crore annual entitlement per MP. Tracks tranche releases, ground utilization pacing, and enforces the mandatory 15% SC and 7.5% ST demographic allocations."
-                    plannedFeatures={[
-                      'Real-time statutory SC/ST quota compliance pacing gauge',
-                      'Fiscal year-end fund lapse risk forecaster (90-day alert)',
-                      'Bank account tranche disbursement tracking and expenditure ledger',
-                      'State-wide and national inter-constituency equity benchmarks',
-                    ]}
-                  />
-                }
-              />
+              <Route path="/funds" element={<FundsQuotaPage />} />
 
               {/* Citizen Transparency Portal */}
               <Route
