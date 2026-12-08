@@ -2,17 +2,27 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
+  FolderSearch,
+  BarChart3,
+  PieChart,
   FileText,
   CheckSquare,
   MapPin,
-  PieChart,
   Users,
   Activity,
   Layers,
-  ChevronRight,
+  X,
 } from 'lucide-react';
 
-export const Sidebar: React.FC = () => {
+interface SidebarProps {
+  isMobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}
+
+export const Sidebar: React.FC<SidebarProps> = ({
+  isMobileOpen = false,
+  onCloseMobile,
+}) => {
   const navItems = [
     {
       to: '/',
@@ -21,34 +31,46 @@ export const Sidebar: React.FC = () => {
       badge: 'Live',
     },
     {
-      to: '/recommendations',
-      label: 'MP Recommendations',
-      icon: FileText,
-      badge: 'Phase 2',
+      to: '/projects',
+      label: 'Project Explorer',
+      icon: FolderSearch,
+      badge: 'M5',
     },
     {
-      to: '/scrutiny',
-      label: 'Collector Scrutiny',
-      icon: CheckSquare,
-      badge: 'Phase 2',
-    },
-    {
-      to: '/gis-map',
-      label: 'GIS Map & Anti-Spoof',
-      icon: MapPin,
-      badge: 'Phase 2',
+      to: '/analytics',
+      label: 'Analytics & Trends',
+      icon: BarChart3,
+      badge: 'M5',
     },
     {
       to: '/funds',
       label: 'Fund & Quota Tracker',
       icon: PieChart,
-      badge: 'Phase 2',
+      badge: 'M5',
+    },
+    {
+      to: '/recommendations',
+      label: 'MP Recommendations',
+      icon: FileText,
+      badge: 'Portal',
+    },
+    {
+      to: '/scrutiny',
+      label: 'Collector Scrutiny',
+      icon: CheckSquare,
+      badge: 'Portal',
+    },
+    {
+      to: '/gis-map',
+      label: 'GIS Map & Anti-Spoof',
+      icon: MapPin,
+      badge: 'M6',
     },
     {
       to: '/citizen',
       label: 'Citizen Transparency',
       icon: Users,
-      badge: 'Phase 2',
+      badge: 'M6',
     },
     {
       to: '/diagnostics',
@@ -58,28 +80,41 @@ export const Sidebar: React.FC = () => {
     },
   ];
 
-  return (
+  const sidebarContent = (
     <aside className="w-64 bg-slate-900 text-slate-200 min-h-screen flex flex-col shrink-0 border-r border-slate-800">
       {/* Brand Header */}
-      <div className="p-4 border-b border-slate-800 flex items-center gap-3">
-        <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-amber-600 via-blue-600 to-emerald-600 p-[2px] flex items-center justify-center shadow-lg">
-          <div className="h-full w-full bg-slate-900 rounded-[10px] flex items-center justify-center">
-            <Layers className="w-5 h-5 text-amber-500" />
+      <div className="p-4 border-b border-slate-800 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-amber-600 via-blue-600 to-emerald-600 p-[2px] flex items-center justify-center shadow-lg">
+            <div className="h-full w-full bg-slate-900 rounded-[10px] flex items-center justify-center">
+              <Layers className="w-5 h-5 text-amber-500" />
+            </div>
+          </div>
+          <div>
+            <div className="flex items-center gap-1.5">
+              <h1 className="font-extrabold text-base tracking-tight text-white">
+                MPLAD-AI
+              </h1>
+              <span className="text-[10px] font-bold bg-amber-500/20 text-amber-400 px-1.5 py-0.2 rounded border border-amber-500/30">
+                v1.0
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400 font-medium leading-none mt-0.5">
+              MoSPI Monitoring & Intelligence
+            </p>
           </div>
         </div>
-        <div>
-          <div className="flex items-center gap-1.5">
-            <h1 className="font-extrabold text-base tracking-tight text-white">
-              MPLAD-AI
-            </h1>
-            <span className="text-[10px] font-bold bg-amber-500/20 text-amber-400 px-1.5 py-0.2 rounded border border-amber-500/30">
-              v1.0
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-400 font-medium leading-none mt-0.5">
-            MoSPI Monitoring & Intelligence
-          </p>
-        </div>
+
+        {onCloseMobile && (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close navigation menu"
+            className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {/* Navigation Links */}
@@ -94,6 +129,8 @@ export const Sidebar: React.FC = () => {
             <NavLink
               key={item.to}
               to={item.to}
+              end={item.to === '/'}
+              onClick={onCloseMobile}
               className={({ isActive }) =>
                 `flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-all ${
                   isActive
@@ -125,7 +162,7 @@ export const Sidebar: React.FC = () => {
           </span>
         </div>
         <p className="text-[11px] text-slate-400 leading-snug">
-          Phase 1 Foundation: React + FastAPI Full-Stack Engine.
+          Executive Dashboards, Explorer, Analytics & Reports.
         </p>
         <div className="mt-2 pt-2 border-t border-slate-700/60 flex items-center justify-between text-[11px] text-slate-400">
           <span>Engine Status</span>
@@ -136,5 +173,23 @@ export const Sidebar: React.FC = () => {
         </div>
       </div>
     </aside>
+  );
+
+  return (
+    <>
+      {/* Desktop persistent sidebar */}
+      <div className="hidden lg:flex">{sidebarContent}</div>
+
+      {/* Mobile slide-over drawer */}
+      {isMobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
+            onClick={onCloseMobile}
+          />
+          <div className="relative z-10 flex">{sidebarContent}</div>
+        </div>
+      )}
+    </>
   );
 };

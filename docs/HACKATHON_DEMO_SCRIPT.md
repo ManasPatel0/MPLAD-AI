@@ -90,7 +90,7 @@ flowchart LR
 2. **Recommended Remedial Action Checklist:**
    - *"Hold final tranche disbursement pending geotagged site inspection photo."*
 3. **Audit Trail & Export:**
-   - Download the executive audit brief (`Export Brief`) for district audit teams.
+   - Download the executive audit brief (`Export PDF`, `Audit Excel`, or `CSV`) for district audit teams from `/` or `/projects`.
 
 ---
 

@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AreaChart,
   Area,
-  BarChart,
-  Bar,
+  PieChart,
+  Pie,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -11,9 +12,51 @@ import {
   ResponsiveContainer,
   Legend,
 } from 'recharts';
-import { MOCK_EXPENDITURE_TRENDS, MOCK_SECTOR_BREAKDOWN } from '../data/mockData';
+import {
+  MOCK_EXPENDITURE_TRENDS,
+  MOCK_SECTOR_BREAKDOWN_API,
+} from '../data/mockData';
+import { fetchSectorBreakdown } from '../services/api';
+import { SectorBreakdown } from '../types';
+
+const SECTOR_COLORS = [
+  '#0284C7',
+  '#0D9488',
+  '#D97706',
+  '#DC2626',
+  '#7C3AED',
+  '#2563EB',
+  '#059669',
+  '#64748B',
+];
 
 export const ExpenditureChart: React.FC = () => {
+  const [sectors, setSectors] = useState<SectorBreakdown[]>(MOCK_SECTOR_BREAKDOWN_API);
+  const [isLive, setIsLive] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchSectorBreakdown().then((res) => {
+      if (!active) return;
+      if (res && res.length > 0) {
+        setSectors(res);
+        setIsLive(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const pieData = sectors.map((s, idx) => ({
+    name: s.category.replace(/_/g, ' '),
+    value: Number((Number(s.sanctioned_amount) / 10000000).toFixed(2)),
+    count: s.project_count,
+    color: SECTOR_COLORS[idx % SECTOR_COLORS.length],
+  }));
+
+  const totalWorks = pieData.reduce((acc, item) => acc + item.count, 0);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* 2-Column: Financial Pacing Trajectory */}
@@ -21,14 +64,14 @@ export const ExpenditureChart: React.FC = () => {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h3 className="text-sm font-bold text-slate-900 tracking-tight">
-              Constituency Fund Utilization & Pacing Trajectory
+              Fund Utilization & Pacing Trajectory
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Sanctioned Outlay vs. Cumulative Ground Expenditure vs. MoSPI Target Pacing (₹ Crores)
+              Sanctioned Outlay vs. Cumulative Ground Expenditure vs. MoSPI Target (₹ Crores)
             </p>
           </div>
           <span className="text-[11px] font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md border border-emerald-200">
-            FY 2026-27 Active Pacing
+            FY 2026-27 Pacing
           </span>
         </div>
 
@@ -84,44 +127,55 @@ export const ExpenditureChart: React.FC = () => {
                 fillOpacity={1}
                 fill="url(#expenditureGrad)"
               />
+              <Area
+                type="monotone"
+                dataKey="pacing_target"
+                name="MoSPI Linear Target (₹ Cr)"
+                stroke="#D97706"
+                strokeWidth={1.5}
+                strokeDasharray="4 4"
+                fill="none"
+              />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      {/* 1-Column: Sectoral Outlay Breakdown */}
+      {/* 1-Column: Sectoral Outlay Pie/Donut Chart */}
       <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-3">
           <div>
             <h3 className="text-sm font-bold text-slate-900 tracking-tight">
-              Sectoral Allocation
+              Sector Distribution
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Outlay by Priority Work Category (₹ Cr)
+              Outlay Share by Sector (₹ Cr)
             </p>
           </div>
-          <span className="text-[10px] font-mono text-slate-400">
-            142 Works
+          <span className="text-[10px] font-mono text-slate-500">
+            {totalWorks} Works {isLive ? '• Live' : ''}
           </span>
         </div>
 
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={MOCK_SECTOR_BREAKDOWN}
-              layout="vertical"
-              margin={{ top: 5, right: 10, left: 20, bottom: 0 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f1f5f9" />
-              <XAxis type="number" tick={{ fontSize: 10, fill: '#64748b' }} stroke="#cbd5e1" unit=" Cr" />
-              <YAxis
-                type="category"
-                dataKey="name"
-                tick={{ fontSize: 10, fill: '#334155' }}
-                stroke="#cbd5e1"
-                width={85}
-              />
+            <PieChart>
+              <Pie
+                data={pieData}
+                dataKey="value"
+                nameKey="name"
+                cx="50%"
+                cy="45%"
+                innerRadius={45}
+                outerRadius={75}
+                paddingAngle={2}
+              >
+                {pieData.map((entry) => (
+                  <Cell key={entry.name} fill={entry.color} />
+                ))}
+              </Pie>
               <Tooltip
+                formatter={(value, name) => [`₹ ${value ?? 0} Cr`, String(name ?? '')]}
                 contentStyle={{
                   backgroundColor: '#0f172a',
                   borderColor: '#334155',
@@ -130,8 +184,14 @@ export const ExpenditureChart: React.FC = () => {
                   fontSize: '11px',
                 }}
               />
-              <Bar dataKey="value" name="Allocation (₹ Cr)" fill="#D97706" radius={[0, 4, 4, 0]} />
-            </BarChart>
+              <Legend
+                layout="horizontal"
+                verticalAlign="bottom"
+                align="center"
+                iconType="circle"
+                wrapperStyle={{ fontSize: '10px', color: '#475569' }}
+              />
+            </PieChart>
           </ResponsiveContainer>
         </div>
       </div>
