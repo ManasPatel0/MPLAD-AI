@@ -255,7 +255,11 @@ export const DashboardPage: React.FC = () => {
       <ExpenditureChart />
 
       {/* Primary Table Ledger */}
-      <ProjectTable />
+      <ProjectTable
+        externalProjects={projects}
+        isLiveApi={isLiveProjects}
+        pageSize={6}
+      />
     </div>
   );
 };

@@ -7,6 +7,7 @@ import { AuthProvider } from './context/AuthContext';
 import { DashboardPage } from './pages/DashboardPage';
 import { FundsQuotaPage } from './pages/FundsQuotaPage';
 import { LoginPage } from './pages/LoginPage';
+import { ProjectsExplorerPage } from './pages/ProjectsExplorerPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { fetchHealthCheck, HealthCheckResult } from './services/api';
 
@@ -54,6 +55,9 @@ const AppShell: React.FC = () => {
           <Routes>
             {/* Executive Overview */}
             <Route path="/" element={<DashboardPage />} />
+
+            {/* Project Explorer */}
+            <Route path="/projects" element={<ProjectsExplorerPage />} />
 
             {/* Authentication Portal */}
             <Route path="/login" element={<LoginPage />} />
