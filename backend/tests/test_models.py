@@ -89,6 +89,12 @@ class TestSQLAlchemyModels(unittest.TestCase):
         }
         self.assertTrue(expected_columns.issubset(col_names))
 
+    def test_orm_mappers_configure_cleanly(self) -> None:
+        """Verify all SQLAlchemy ORM mappers and foreign-key relationships configure without ambiguity."""
+        from sqlalchemy.orm import configure_mappers
+
+        configure_mappers()
+
 
 if __name__ == "__main__":
     unittest.main()

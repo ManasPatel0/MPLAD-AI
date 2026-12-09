@@ -48,6 +48,35 @@ class MPLADSIngestionService:
         return records
 
     @staticmethod
+    async def _resolve_constituency(
+        session: AsyncSession,
+        code: str,
+        name: str,
+        state: str,
+        c_type: str = "LOK_SABHA",
+        mp_name: Optional[str] = None,
+    ) -> Tuple[Constituency, bool]:
+        """Fetch existing Constituency or create a new entry, returning (instance, created)."""
+        stmt = select(Constituency).where(Constituency.code == code)
+        result = await session.execute(stmt)
+        instance = result.scalars().first()
+        if instance:
+            return instance, False
+
+        instance = Constituency(
+            id=uuid.uuid4(),
+            code=code,
+            name=name,
+            state=state,
+            type=c_type,
+            current_mp_name=mp_name,
+            annual_entitlement=Decimal("50000000.00"),
+        )
+        session.add(instance)
+        await session.flush()
+        return instance, True
+
+    @staticmethod
     async def get_or_create_constituency(
         session: AsyncSession,
         code: str,
@@ -57,23 +86,34 @@ class MPLADSIngestionService:
         mp_name: Optional[str] = None,
     ) -> Constituency:
         """Fetch existing Constituency or create a new entry."""
-        stmt = select(Constituency).where(Constituency.code == code)
+        instance, _ = await MPLADSIngestionService._resolve_constituency(
+            session, code, name, state, c_type=c_type, mp_name=mp_name
+        )
+        return instance
+
+    @staticmethod
+    async def _resolve_district(
+        session: AsyncSession,
+        name: str,
+        state: str,
+    ) -> Tuple[District, bool]:
+        """Fetch existing District by name and state or create a new entry, returning (instance, created)."""
+        stmt = select(District).where(
+            District.name.ilike(name.strip()), District.state.ilike(state.strip())
+        )
         result = await session.execute(stmt)
         instance = result.scalars().first()
+        if instance:
+            return instance, False
 
-        if not instance:
-            instance = Constituency(
-                id=uuid.uuid4(),
-                code=code,
-                name=name,
-                state=state,
-                type=c_type,
-                current_mp_name=mp_name,
-                annual_entitlement=Decimal("50000000.00"),
-            )
-            session.add(instance)
-            await session.flush()
-        return instance
+        instance = District(
+            id=uuid.uuid4(),
+            name=name.strip(),
+            state=state.strip(),
+        )
+        session.add(instance)
+        await session.flush()
+        return instance, True
 
     @staticmethod
     async def get_or_create_district(
@@ -82,21 +122,35 @@ class MPLADSIngestionService:
         state: str,
     ) -> District:
         """Fetch existing District by name and state or create a new entry."""
-        stmt = select(District).where(
-            District.name.ilike(name.strip()), District.state.ilike(state.strip())
-        )
+        instance, _ = await MPLADSIngestionService._resolve_district(session, name, state)
+        return instance
+
+    @staticmethod
+    async def _resolve_agency(
+        session: AsyncSession,
+        code: str,
+        name: str,
+        dept: str,
+        district_id: Optional[uuid.UUID] = None,
+    ) -> Tuple[ImplementingAgency, bool]:
+        """Fetch existing ImplementingAgency or create a new entry, returning (instance, created)."""
+        stmt = select(ImplementingAgency).where(ImplementingAgency.code == code)
         result = await session.execute(stmt)
         instance = result.scalars().first()
+        if instance:
+            return instance, False
 
-        if not instance:
-            instance = District(
-                id=uuid.uuid4(),
-                name=name.strip(),
-                state=state.strip(),
-            )
-            session.add(instance)
-            await session.flush()
-        return instance
+        instance = ImplementingAgency(
+            id=uuid.uuid4(),
+            code=code,
+            name=name,
+            department=dept or "Rural Development",
+            district_id=district_id,
+            efficiency_rating=Decimal("3.50"),
+        )
+        session.add(instance)
+        await session.flush()
+        return instance, True
 
     @staticmethod
     async def get_or_create_agency(
@@ -107,21 +161,9 @@ class MPLADSIngestionService:
         district_id: Optional[uuid.UUID] = None,
     ) -> ImplementingAgency:
         """Fetch existing ImplementingAgency or create a new entry."""
-        stmt = select(ImplementingAgency).where(ImplementingAgency.code == code)
-        result = await session.execute(stmt)
-        instance = result.scalars().first()
-
-        if not instance:
-            instance = ImplementingAgency(
-                id=uuid.uuid4(),
-                code=code,
-                name=name,
-                department=dept or "Rural Development",
-                district_id=district_id,
-                efficiency_rating=Decimal("3.50"),
-            )
-            session.add(instance)
-            await session.flush()
+        instance, _ = await MPLADSIngestionService._resolve_agency(
+            session, code, name, dept, district_id=district_id
+        )
         return instance
 
     async def process_batch(
@@ -154,7 +196,7 @@ class MPLADSIngestionService:
                 if c_key in constituency_cache:
                     constituency_id = constituency_cache[c_key]
                 else:
-                    c_obj = await self.get_or_create_constituency(
+                    c_obj, c_created = await self._resolve_constituency(
                         session=session,
                         code=c_key,
                         name=validated.constituency_name,
@@ -164,21 +206,23 @@ class MPLADSIngestionService:
                     )
                     constituency_id = c_obj.id
                     constituency_cache[c_key] = constituency_id
-                    created_constituencies += 1
+                    if c_created:
+                        created_constituencies += 1
 
                 # 3. Resolve District
                 d_key = (validated.district_name.lower(), validated.state.lower())
                 if d_key in district_cache:
                     district_id = district_cache[d_key]
                 else:
-                    d_obj = await self.get_or_create_district(
+                    d_obj, d_created = await self._resolve_district(
                         session=session,
                         name=validated.district_name,
                         state=validated.state,
                     )
                     district_id = d_obj.id
                     district_cache[d_key] = district_id
-                    created_districts += 1
+                    if d_created:
+                        created_districts += 1
 
                 # 4. Resolve Agency (if specified)
                 agency_id = None
@@ -187,7 +231,7 @@ class MPLADSIngestionService:
                     if a_key in agency_cache:
                         agency_id = agency_cache[a_key]
                     else:
-                        a_obj = await self.get_or_create_agency(
+                        a_obj, a_created = await self._resolve_agency(
                             session=session,
                             code=a_key,
                             name=validated.agency_name,
@@ -196,7 +240,8 @@ class MPLADSIngestionService:
                         )
                         agency_id = a_obj.id
                         agency_cache[a_key] = agency_id
-                        created_agencies += 1
+                        if a_created:
+                            created_agencies += 1
 
                 # 5. Check if project already exists (upsert)
                 stmt = select(Project).where(Project.project_code == validated.project_code)

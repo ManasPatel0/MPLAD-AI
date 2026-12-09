@@ -85,6 +85,11 @@ class Project(Base):
 
     milestones: Mapped[List[Milestone]] = relationship("Milestone", back_populates="project", cascade="all, delete-orphan")
     inspections: Mapped[List[Inspection]] = relationship("Inspection", back_populates="project", cascade="all, delete-orphan")
-    ai_assessments: Mapped[List[AIRiskAssessment]] = relationship("AIRiskAssessment", back_populates="project", cascade="all, delete-orphan")
+    ai_assessments: Mapped[List[AIRiskAssessment]] = relationship(
+        "AIRiskAssessment",
+        back_populates="project",
+        foreign_keys="AIRiskAssessment.project_id",
+        cascade="all, delete-orphan",
+    )
     feedback: Mapped[List[CitizenFeedback]] = relationship("CitizenFeedback", back_populates="project", cascade="all, delete-orphan")
     audit_logs: Mapped[List[AuditLog]] = relationship("AuditLog", back_populates="project", cascade="all, delete-orphan")

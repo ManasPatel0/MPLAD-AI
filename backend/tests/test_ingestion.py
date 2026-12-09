@@ -108,6 +108,34 @@ class TestDataIngestionPipeline(unittest.TestCase):
             self.assertGreater(record.estimated_cost, 0)
             self.assertGreater(record.target_completion_date, record.recommendation_date)
 
+    def test_process_batch_counts_existing_entities_accurately(self) -> None:
+        """Verify created_* counters stay 0 when constituency/district/agency already exist in DB."""
+        import asyncio
+        import uuid
+        from unittest.mock import AsyncMock, MagicMock, patch
+
+        mock_session = AsyncMock()
+        mock_session.add = MagicMock()
+        existing_res = MagicMock()
+        existing_res.scalars.return_value.first.return_value = None
+        mock_session.execute.return_value = existing_res
+
+        existing_c = MagicMock(id=uuid.uuid4())
+        existing_d = MagicMock(id=uuid.uuid4())
+        existing_a = MagicMock(id=uuid.uuid4())
+
+        async def _run():
+            with patch.object(self.service, "_resolve_constituency", AsyncMock(return_value=(existing_c, False))), \
+                 patch.object(self.service, "_resolve_district", AsyncMock(return_value=(existing_d, False))), \
+                 patch.object(self.service, "_resolve_agency", AsyncMock(return_value=(existing_a, False))):
+                return await self.service.process_batch(mock_session, [self.service.get_seed_dataset()[0]])
+
+        summary = asyncio.run(_run())
+        self.assertEqual(summary.inserted_records, 1)
+        self.assertEqual(summary.constituencies_created, 0)
+        self.assertEqual(summary.districts_created, 0)
+        self.assertEqual(summary.agencies_created, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
